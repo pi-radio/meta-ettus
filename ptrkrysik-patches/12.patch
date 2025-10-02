@@ -1,0 +1,3882 @@
+diff --git a/kas/x4xx.yml b/kas/x4xx.yml
+index 0790dce..d92fb71 100644
+--- a/kas/x4xx.yml
++++ b/kas/x4xx.yml
+@@ -2,7 +2,7 @@ header:
+   version: 10
+   includes:
+     - base.yml
+-machine: ni-titanium-rev5-mender
++machine: ni-titanium-rev1-mender
+ env:
+   MENDER_ARTIFACT_NAME: git_x4xx
+ target:
+diff --git a/meta-ettus-core/recipes-kernel/linux/linux-usrp_5.10.bb b/meta-ettus-core/recipes-kernel/linux/linux-usrp_5.10.bb
+index fa6d65e..548da2a 100644
+--- a/meta-ettus-core/recipes-kernel/linux/linux-usrp_5.10.bb
++++ b/meta-ettus-core/recipes-kernel/linux/linux-usrp_5.10.bb
+@@ -23,4 +23,4 @@ COMPATIBLE_MACHINE_ni-e31x-mender = "ni-e31x-mender-sg3|ni-e31x-mender-sg1"
+ COMPATIBLE_MACHINE_ni-sulfur-mender = "ni-sulfur-rev3-mender|ni-sulfur-rev4-mender|ni-sulfur-rev5-mender|ni-sulfur-rev6-mender"
+ COMPATIBLE_MACHINE_ni-neon = "ni-neon-rev1|ni-neon-rev2"
+ COMPATIBLE_MACHINE_ni-sulfur = "ni-sulfur-rev3|ni-sulfur-rev4|ni-sulfur-rev5|ni-sulfur-rev6|ni-sulfur-rev11"
+-COMPATIBLE_MACHINE_ni-titanium = "ni-titanium-rev2|ni-titanium-rev3|ni-titanium-rev4|ni-titanium-rev5"
++COMPATIBLE_MACHINE_ni-titanium = "ni-titanium-rev1|ni-titanium-rev2|ni-titanium-rev3|ni-titanium-rev4|ni-titanium-rev5"
+diff --git a/meta-mender-titanium/conf/machine/ni-titanium-rev1-mender.conf b/meta-mender-titanium/conf/machine/ni-titanium-rev1-mender.conf
+new file mode 100644
+index 0000000..02892d5
+--- /dev/null
++++ b/meta-mender-titanium/conf/machine/ni-titanium-rev1-mender.conf
+@@ -0,0 +1,21 @@
++#@TYPE: Machine
++#@Name: PK Titanium Rev1 with Mender Integration.
++#@DESCRIPTION: Machine configuration for the PK Titanium Rev1 with Mender Integration.
++
++require conf/machine/ni-titanium-rev1.conf
++require conf/machine/ni-titanium-mender.inc
++
++MACHINEOVERRIDES =. "ni-titanium-rev1:"
++
++MENDER_DEVICE_TYPES_COMPATIBLE = " \
++                                 ni-titanium-rev1-mender \
++                                 ni-titanium-rev1 \
++                                 "
++MENDER_STORAGE_DEVICE = "/dev/mmcblk0"
++MENDER_STORAGE_TOTAL_SIZE_MB ?= "15104"
++MENDER_DATA_PART_SIZE_MB ?= "7520"
++MENDER_BOOT_PART_SIZE_MB ?= "16"
++
++# not really used, only for silencing the warning from task
++# do_provide_mender_defines when building the kernel
++MENDER_DTB_NAME_FORCE = "ni/x411-rev1.dtb"
+diff --git a/meta-titanium/conf/machine/ni-titanium-rev1.conf b/meta-titanium/conf/machine/ni-titanium-rev1.conf
+new file mode 100644
+index 0000000..60f7a25
+--- /dev/null
++++ b/meta-titanium/conf/machine/ni-titanium-rev1.conf
+@@ -0,0 +1,5 @@
++include pk-titanium.inc
++
++UBOOT_MACHINE = "ni_x411_rev1_defconfig"
++
++WKS_FILE ?= "ni-titanium-rev1.wks"
+diff --git a/meta-titanium/conf/machine/pk-titanium.inc b/meta-titanium/conf/machine/pk-titanium.inc
+new file mode 100644
+index 0000000..7e86800
+--- /dev/null
++++ b/meta-titanium/conf/machine/pk-titanium.inc
+@@ -0,0 +1,59 @@
++require conf/machine/ni-zynqmp.inc
++
++MACHINEOVERRIDES = "zynqmp:ni-titanium:${MACHINE}"
++MACHINE_FEATURES = "rtc ethernet ext2 ext3 vfat usbhost"
++
++UBOOT_SUFFIX_zynqmp ?= "itb"
++UBOOT_BINARY ?= "u-boot.${UBOOT_SUFFIX}"
++UBOOT_ELF_aarch64 ?= "u-boot.elf"
++
++UBOOT_LOADADDRESS = "0x200000"
++UBOOT_ENTRYPOINT = "0x200000"
++UBOOT_DTB_LOADADDRESS = "0x70000"
++UBOOT_DTBO_LOADADDRESS = "0x79000"
++
++SPL_BINARY ?= "spl/boot.bin"
++PREFERRED_VERSION_u-boot ?= "2020.10"
++
++SERIAL_CONSOLES ?= "115200;ttyPS0"
++SERIAL_CONSOLES_CHECK ?= "${SERIAL_CONSOLES}"
++
++KERNEL_DEVICETREE_ni-titanium ?= "\
++	ni/x411-rev1.dtb \
++"
++
++IMAGE_BOOT_FILES ?= "boot.bin ${UBOOT_BINARY}"
++PMU_FIRMWARE_DEPLOY_DIR ?= "${TOPDIR}/tmp-xilinx/deploy/images/zynqmp-pmu"
++PMU_FIRMWARE_IMAGE_NAME ?= "pmu-firmware-zynqmp-pmu"
++
++KERNEL_CLASSES += "kernel-fitimage"
++KERNEL_IMAGETYPE = "fitImage"
++INITRAMFS_IMAGE = "manufacturing-image"
++INITRAMFS_IMAGE_BUNDLE = "1"
++
++PREFERRED_PROVIDER_virtual/kernel = "linux-x4xx"
++
++EXTRA_IMAGEDEPENDS_append_ni-titanium = " \
++                                        virtual/bootloader \
++                                        arm-trusted-firmware \
++                                        "
++
++MACHINE_ESSENTIAL_EXTRA_RRECOMMENDS = " \
++                             kernel-image \
++                             kernel-devicetree \
++                             kernel-modules \
++          "
++
++MACHINE_EXTRA_RRECOMMENDS = " \
++                             eeprom-hostname-systemd \
++                             gpsd-machine-conf \
++                             haveged \
++                             ledctrl \
++                             mmc-utils \
++          "
++
++do_image_wic[depends] += " \
++    u-boot:do_deploy \
++    "
++
++IMAGE_FSTYPES += "wic wic.bmap"
+diff --git a/meta-titanium/recipes-bsp/u-boot/files/0001-x411-add-support-for-x411-a-ZCU111-based-USRP.patch b/meta-titanium/recipes-bsp/u-boot/files/0001-x411-add-support-for-x411-a-ZCU111-based-USRP.patch
+new file mode 100644
+index 0000000..b4ccd4f
+--- /dev/null
++++ b/meta-titanium/recipes-bsp/u-boot/files/0001-x411-add-support-for-x411-a-ZCU111-based-USRP.patch
+@@ -0,0 +1,1885 @@
++From 27794bc683519b636db4e7b0f2c48e08504261c2 Mon Sep 17 00:00:00 2001
++From: Piotr Krysik <ptrkrysik@gmail.com>
++Date: Sat, 16 Apr 2022 05:31:17 +0200
++Subject: [PATCH 1/7] x411: add support for x411 (a ZCU111 based 'USRP')
++
++%% original patch: 0001-x411-add-support-for-x411-a-ZCU111-based-USRP.patch
++---
++ arch/arm/dts/Makefile                    |   1 +
++ arch/arm/dts/ni_x411-rev1.dts            |  52 ++
++ board/ni/zynqmp/board.c                  |   1 +
++ board/ni/zynqmp/x411-rev1/fit.its        |  45 ++
++ board/ni/zynqmp/x411-rev1/pm_cfg_obj.c   | 571 +++++++++++++++
++ board/ni/zynqmp/x411-rev1/psu_init_gpl.c | 890 +++++++++++++++++++++++
++ configs/ni_x411_rev1_defconfig           | 148 ++++
++ include/configs/ni-x411-rev1.h           |  18 +
++ include/configs/ni-x411.h                |  66 ++
++ 9 files changed, 1792 insertions(+)
++ create mode 100644 arch/arm/dts/ni_x411-rev1.dts
++ create mode 100644 board/ni/zynqmp/x411-rev1/fit.its
++ create mode 100644 board/ni/zynqmp/x411-rev1/pm_cfg_obj.c
++ create mode 100644 board/ni/zynqmp/x411-rev1/psu_init_gpl.c
++ create mode 100644 configs/ni_x411_rev1_defconfig
++ create mode 100644 include/configs/ni-x411-rev1.h
++ create mode 100644 include/configs/ni-x411.h
++
++diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
++index 24382ed206..341504dc70 100644
++--- a/arch/arm/dts/Makefile
+++++ b/arch/arm/dts/Makefile
++@@ -316,6 +316,7 @@ dtb-$(CONFIG_ARCH_ZYNQMP) += \
++ 	zynqmp-zc1751-xm017-dc3.dtb		\
++ 	zynqmp-zc1751-xm018-dc4.dtb		\
++ 	zynqmp-zc1751-xm019-dc5.dtb		\
+++	ni_x411-rev1.dtb			\
++ 	ni_x410-rev2.dtb			\
++ 	ni_x410-rev3.dtb			\
++ 	ni_x410-rev4.dtb			\
++diff --git a/arch/arm/dts/ni_x411-rev1.dts b/arch/arm/dts/ni_x411-rev1.dts
++new file mode 100644
++index 0000000000..c5637d5635
++--- /dev/null
+++++ b/arch/arm/dts/ni_x411-rev1.dts
++@@ -0,0 +1,52 @@
+++// SPDX-License-Identifier: GPL-2.0+
+++/*
+++ * dts file for NI Ettus USRP X410 Rev B
+++ *
+++ * (C) Copyright 2019, National Instruments
+++ */
+++
+++/dts-v1/;
+++
+++#include "zynqmp-zcu111-revA.dts"
+++
+++/ {
+++	model = "PK USRP X411";
+++	compatible = "ettus,x410", "xlnx,zynqmp";
+++
+++	aliases {
+++		mmc0 = &sdhci0;
+++		ethernet0 = &gem3;
+++		i2c0 = &i2c0;
+++		i2c1 = &i2c1;
+++		serial0 = &uart0;
+++		spi0 = &qspi;
+++	};
+++
+++	chosen {
+++		bootargs = "earlycon";
+++		stdout-path = "serial0:115200n8";
+++		ni,mb-eeprom = &mb_eeprom;
+++	};
+++
+++	memory@0 {
+++		device_type = "memory";
+++		reg = <0x0 0x0 0x0 0x7ff00000>, <0x8 0x00000000 0x0 0x80000000>;
+++	};
+++};
+++
+++&i2c1 {
+++	i2c-mux@74 {
+++		i2c@0 {
+++			mb_eeprom: eeprom@54 { /* u88 */
+++				compatible = "atmel,24c08";
+++				reg = <0x54>;
+++				#address-cells = <1>;
+++				#size-cells = <1>;
+++
+++				mb_tlv: mb_tlv {
+++					reg = <0x0 0x100>;
+++				};
+++			};
+++		};
+++	};
+++};
++\ No newline at end of file
++diff --git a/board/ni/zynqmp/board.c b/board/ni/zynqmp/board.c
++index dabdedea72..b8ad543ce3 100644
++--- a/board/ni/zynqmp/board.c
+++++ b/board/ni/zynqmp/board.c
++@@ -111,6 +111,7 @@ struct xboard_match {
++ 
++ static const struct xboard_match mb_match[] = {
++ 	{ .pid = 0x0410, .name = "X410 (Titanium)", .dtb = "x410" },
+++	{ .pid = 0x0411, .name = "X411 (ZCU111)", .dtb = "x411" },
++ 	{},
++ };
++ 
++diff --git a/board/ni/zynqmp/x411-rev1/fit.its b/board/ni/zynqmp/x411-rev1/fit.its
++new file mode 100644
++index 0000000000..aa3e88af78
++--- /dev/null
+++++ b/board/ni/zynqmp/x411-rev1/fit.its
++@@ -0,0 +1,45 @@
+++/dts-v1/;
+++
+++/ {
+++	description = "FIT image with U-Boot, ATF, and DTB";
+++	#address-cells = <1>;
+++
+++	images {
+++		uboot {
+++			description = "U-Boot (64-bit)";
+++			data = /incbin/("u-boot-nodtb.bin");
+++			type = "standalone";
+++			os = "U-Boot";
+++			arch = "arm64";
+++			compression = "none";
+++			load = <0x008000000>;
+++			entry = <0x008000000>;
+++		};
+++		atf {
+++			description = "ARM Trusted Firmware";
+++			data = /incbin/("bl31.bin");
+++			type = "firmware";
+++			arch = "arm64";
+++			os = "arm-trusted-firmware";
+++			compression = "none";
+++			load = <0xfffea000>;
+++			entry = <0xfffea000>;
+++		};
+++		fdt {
+++			description = "PK X411 Device Tree";
+++			data = /incbin/("dts/dt.dtb");
+++			type = "flat_dt";
+++			compression = "none";
+++		};
+++	};
+++
+++	configurations {
+++		default = "conf";
+++		conf {
+++			description = "PK X411 (Rev A)";
+++			firmware = "atf";
+++			loadables = "uboot";
+++			fdt = "fdt";
+++		};
+++	};
+++};
++diff --git a/board/ni/zynqmp/x411-rev1/pm_cfg_obj.c b/board/ni/zynqmp/x411-rev1/pm_cfg_obj.c
++new file mode 100644
++index 0000000000..5a73649d84
++--- /dev/null
+++++ b/board/ni/zynqmp/x411-rev1/pm_cfg_obj.c
++@@ -0,0 +1,571 @@
+++/******************************************************************************
+++*
+++* Copyright (C) 2017 Xilinx, Inc.  All rights reserved.
+++*
+++* Permission is hereby granted, free of charge, to any person obtaining a copy
+++* of this software and associated documentation files (the "Software"), to deal
+++* in the Software without restriction, including without limitation the rights
+++* to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+++* copies of the Software, and to permit persons to whom the Software is
+++* furnished to do so, subject to the following conditions:
+++*
+++* The above copyright notice and this permission notice shall be included in
+++* all copies or substantial portions of the Software.
+++*
+++* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+++* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+++* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+++* XILINX  BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+++* WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+++* OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+++* SOFTWARE.
+++*
+++* Except as contained in this notice, the name of the Xilinx shall not be used
+++* in advertising or otherwise to promote the sale, use or other dealings in
+++* this Software without prior written authorization from Xilinx.
+++*
+++******************************************************************************/
+++
+++#include "xil_types.h"
+++#include "pm_defs.h"
+++
+++#define PM_CONFIG_MASTER_SECTION_ID	0x101U
+++#define PM_CONFIG_SLAVE_SECTION_ID	0x102U
+++#define PM_CONFIG_PREALLOC_SECTION_ID	0x103U
+++#define PM_CONFIG_POWER_SECTION_ID	0x104U
+++#define PM_CONFIG_RESET_SECTION_ID	0x105U
+++#define PM_CONFIG_SHUTDOWN_SECTION_ID	0x106U
+++#define PM_CONFIG_SET_CONFIG_SECTION_ID	0x107U
+++#define PM_CONFIG_GPO_SECTION_ID	0x108U
+++
+++#define PM_SLAVE_FLAG_IS_SHAREABLE	0x1U
+++#define PM_MASTER_USING_SLAVE_MASK	0x2U
+++
+++#define PM_CONFIG_GPO1_MIO_PIN_34_MAP	(1U << 10U)
+++#define PM_CONFIG_GPO1_MIO_PIN_35_MAP	(1U << 11U)
+++#define PM_CONFIG_GPO1_MIO_PIN_36_MAP	(1U << 12U)
+++#define PM_CONFIG_GPO1_MIO_PIN_37_MAP	(1U << 13U)
+++
+++#define PM_CONFIG_GPO1_BIT_2_MASK	(1U << 2U)
+++#define PM_CONFIG_GPO1_BIT_3_MASK	(1U << 3U)
+++#define PM_CONFIG_GPO1_BIT_4_MASK	(1U << 4U)
+++#define PM_CONFIG_GPO1_BIT_5_MASK	(1U << 5U)
+++
+++#define SUSPEND_TIMEOUT	0xFFFFFFFFU
+++
+++
+++#define PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK    0x00000001
+++#define PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK    0x00000100
+++#define PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK    0x00000200
+++
+++
+++
+++const u32 XPm_ConfigObject[] __attribute__((used, section(".sys_cfg_data"))) = {
+++	/**********************************************************************/
+++	/* HEADER */
+++	1,	/* Number of remaining words in the header */
+++	8,	/* Number of sections included in config object */
+++	/**********************************************************************/
+++	/* MASTER SECTION */
+++	PM_CONFIG_MASTER_SECTION_ID, /* Master SectionID */
+++	3U, /* No. of Masters*/
+++
+++	NODE_APU, /* Master Node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK, /* IPI Mask of this master */
+++	SUSPEND_TIMEOUT, /* Suspend timeout */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Suspend permissions */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Wake permissions */
+++
+++	NODE_RPU_0, /* Master Node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK, /* IPI Mask of this master */
+++	SUSPEND_TIMEOUT, /* Suspend timeout */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Suspend permissions */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Wake permissions */
+++
+++	NODE_RPU_1, /* Master Node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask of this master */
+++	SUSPEND_TIMEOUT, /* Suspend timeout */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK, /* Suspend permissions */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK, /* Wake permissions */
+++
+++
+++	/**********************************************************************/
+++	/* SLAVE SECTION */
+++
+++
+++	PM_CONFIG_SLAVE_SECTION_ID,	/* Section ID */
+++	49,				/* Number of slaves */
+++
+++	NODE_OCM_BANK_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_OCM_BANK_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_OCM_BANK_2,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_OCM_BANK_3,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_TCM_0_A,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK, /* IPI Mask */
+++
+++	NODE_TCM_0_B,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK, /* IPI Mask */
+++
+++	NODE_TCM_1_A,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_TCM_1_B,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_L2,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_GPU_PP_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_GPU_PP_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_USB_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_USB_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_TTC_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_TTC_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_TTC_2,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_TTC_3,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_SATA,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_ETH_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_ETH_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_ETH_2,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_ETH_3,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_UART_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_UART_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_SPI_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_SPI_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_I2C_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_I2C_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_SD_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_SD_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_DP,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_GDMA,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_ADMA,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_NAND,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_QSPI,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_GPIO,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_CAN_0,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_CAN_1,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_EXTERN,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_DDR,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK| PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_IPI_APU,
+++	0U,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK, /* IPI Mask */
+++
+++	NODE_IPI_RPU_0,
+++	0U,
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK, /* IPI Mask */
+++
+++	NODE_IPI_RPU_1,
+++	0U,
+++	PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_GPU,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_PCIE,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_PCAP,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_RTC,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++	NODE_VCU,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	0U, /* IPI Mask */
+++
+++	NODE_PL,
+++	PM_SLAVE_FLAG_IS_SHAREABLE,
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* IPI Mask */
+++
+++
+++	/**********************************************************************/
+++	/* PREALLOC SECTION */
+++
+++	PM_CONFIG_PREALLOC_SECTION_ID, /* Preallaoc SectionID */
+++	3U, /* No. of Masters*/
+++
+++/* Prealloc for psu_cortexa53_0 */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK,
+++	12,
+++	NODE_IPI_APU,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_DDR,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_L2,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_OCM_BANK_0,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_OCM_BANK_1,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_OCM_BANK_2,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_OCM_BANK_3,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_I2C_0,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_I2C_1,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_SD_1,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_QSPI,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_PL,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++
+++	/* Prealloc for psu_cortexr5_0 */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK,
+++	3,
+++	NODE_IPI_RPU_0,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_TCM_0_A,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_TCM_0_B,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++
+++	/* Prealloc for psu_cortexr5_1 */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	3,
+++	NODE_IPI_RPU_1,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_TCM_1_A,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++	NODE_TCM_1_B,
+++	PM_MASTER_USING_SLAVE_MASK, /* Master is using Slave */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Current Requirements */
+++	PM_CAP_ACCESS | PM_CAP_CONTEXT, /* Default Requirements */
+++
+++
+++	
+++	/**********************************************************************/
+++	/* POWER SECTION */
+++
+++	PM_CONFIG_POWER_SECTION_ID, /* Power Section ID */
+++	4U, /* Number of power nodes */
+++
+++	NODE_APU, /* Power node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Force power down permissions */
+++
+++	NODE_RPU, /* Power node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK, /* Force power down permissions */
+++
+++	NODE_FPD, /* Power node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Force power down permissions */
+++
+++	NODE_PLD, /* Power node ID */
+++	PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK, /* Force power down permissions */
+++
+++
+++	/**********************************************************************/
+++	/* RESET SECTION */
+++
+++	PM_CONFIG_RESET_SECTION_ID, /* Reset Section ID */
+++	120U, /* Number of resets */
+++
+++	XILPM_RESET_PCIE_CFG, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_PCIE_BRIDGE, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_PCIE_CTRL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_DP, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SWDT_CRF, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_AFI_FM5, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_AFI_FM4, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_AFI_FM3, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_AFI_FM2, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_AFI_FM1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_AFI_FM0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GDMA, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPU_PP1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPU_PP0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPU, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GT, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SATA, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU3_PWRON, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU2_PWRON, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU1_PWRON, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU0_PWRON, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_APU_L2, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU3, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU2, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ACPU0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_DDR, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_APM_FPD, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SOFT, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GEM0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GEM1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GEM2, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GEM3, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_QSPI, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_UART0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_UART1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SPI0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SPI1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SDIO0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SDIO1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_CAN0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_CAN1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_I2C0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_I2C1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_TTC0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_TTC1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_TTC2, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_TTC3, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SWDT_CRL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_NAND, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_ADMA, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPIO, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_IOU_CC, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_TIMESTAMP, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPU_R50, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPU_R51, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPU_AMBA, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_OCM, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPU_PGE, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_USB0_CORERESET, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_USB1_CORERESET, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_USB0_HIBERRESET, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_USB1_HIBERRESET, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_USB0_APB, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_USB1_APB, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_IPI, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_APM_LPD, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RTC, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_SYSMON, 0,
+++	XILPM_RESET_AFI_FM6, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_LPD_SWDT, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_FPD, PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK,
+++	XILPM_RESET_RPU_DBG1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPU_DBG0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_DBG_LPD, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_DBG_FPD, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_APLL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_DPLL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_VPLL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_IOPLL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPLL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_0, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_1, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_2, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_3, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_4, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_5, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_6, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_7, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_8, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_9, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_10, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_11, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_12, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_13, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_14, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_15, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_16, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_17, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_18, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_19, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_20, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_21, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_22, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_23, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_24, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_25, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_26, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_27, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_28, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_29, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_30, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPO3_PL_31, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_RPU_LS, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_PS_ONLY, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_PL, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPIO5_EMIO_92, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPIO5_EMIO_93, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPIO5_EMIO_94, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++	XILPM_RESET_GPIO5_EMIO_95, PM_CONFIG_IPI_PSU_CORTEXA53_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_0_MASK | PM_CONFIG_IPI_PSU_CORTEXR5_1_MASK,
+++
+++	/**********************************************************************/
+++	/* SET CONFIG SECTION */
+++	PM_CONFIG_SET_CONFIG_SECTION_ID,	/* Section ID */
+++	0,					/* Permissions to set config */
+++	/**********************************************************************/
+++	/* SHUTDOWN SECTION */
+++	PM_CONFIG_SHUTDOWN_SECTION_ID,		/* Section ID */
+++	0,					/* Number of shutdown types */
+++	/**********************************************************************/
+++	/* GPO SECTION */
+++	PM_CONFIG_GPO_SECTION_ID,		/* GPO Section ID */
+++	PM_CONFIG_GPO1_MIO_PIN_34_MAP |
+++	PM_CONFIG_GPO1_MIO_PIN_35_MAP |
+++	PM_CONFIG_GPO1_MIO_PIN_36_MAP |
+++	PM_CONFIG_GPO1_MIO_PIN_37_MAP |
+++	0,					/* State of GPO pins */
+++};
+++
+++#if defined (__ICCARM__)
+++#pragma language=restore
+++#endif
++diff --git a/board/ni/zynqmp/x411-rev1/psu_init_gpl.c b/board/ni/zynqmp/x411-rev1/psu_init_gpl.c
++new file mode 100644
++index 0000000000..4067f44019
++--- /dev/null
+++++ b/board/ni/zynqmp/x411-rev1/psu_init_gpl.c
++@@ -0,0 +1,890 @@
+++// SPDX-License-Identifier: GPL-2.0+
+++/*
+++ * (c) Copyright 2015 Xilinx, Inc. All rights reserved.
+++ */
+++
+++#include <asm/arch/psu_init_gpl.h>
+++#include <xil_io.h>
+++
+++static unsigned long psu_pll_init_data(void)
+++{
+++	psu_mask_write(0xFF5E0034, 0xFE7FEDEFU, 0x7E60EC6CU);
+++	psu_mask_write(0xFF5E0030, 0x00717F00U, 0x00013000U);
+++	psu_mask_write(0xFF5E0030, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFF5E0030, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFF5E0030, 0x00000001U, 0x00000000U);
+++	mask_poll(0xFF5E0040, 0x00000002U);
+++	psu_mask_write(0xFF5E0030, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFF5E0048, 0x00003F00U, 0x00000200U);
+++	psu_mask_write(0xFF5E0108, 0x013F3F07U, 0x01012300U);
+++	psu_mask_write(0xFF5E0024, 0xFE7FEDEFU, 0x7E4B0C82U);
+++	psu_mask_write(0xFF5E0020, 0x00717F00U, 0x00015A00U);
+++	psu_mask_write(0xFF5E0020, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFF5E0020, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFF5E0020, 0x00000001U, 0x00000000U);
+++	mask_poll(0xFF5E0040, 0x00000001U);
+++	psu_mask_write(0xFF5E0020, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFF5E0044, 0x00003F00U, 0x00000300U);
+++	psu_mask_write(0xFD1A0024, 0xFE7FEDEFU, 0x7E4B0C62U);
+++	psu_mask_write(0xFD1A0020, 0x00717F00U, 0x00014800U);
+++	psu_mask_write(0xFD1A0020, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFD1A0020, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD1A0020, 0x00000001U, 0x00000000U);
+++	mask_poll(0xFD1A0044, 0x00000001U);
+++	psu_mask_write(0xFD1A0020, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFD1A0048, 0x00003F00U, 0x00000300U);
+++	psu_mask_write(0xFD1A0030, 0xFE7FEDEFU, 0x7E4B0C62U);
+++	psu_mask_write(0xFD1A002C, 0x00717F00U, 0x00014000U);
+++	psu_mask_write(0xFD1A002C, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFD1A002C, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD1A002C, 0x00000001U, 0x00000000U);
+++	mask_poll(0xFD1A0044, 0x00000002U);
+++	psu_mask_write(0xFD1A002C, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFD1A004C, 0x00003F00U, 0x00000200U);
+++	psu_mask_write(0xFD1A003C, 0xFE7FEDEFU, 0x7E4B0C82U);
+++	psu_mask_write(0xFD1A0038, 0x00717F00U, 0x00015A00U);
+++	psu_mask_write(0xFD1A0038, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFD1A0038, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD1A0038, 0x00000001U, 0x00000000U);
+++	mask_poll(0xFD1A0044, 0x00000004U);
+++	psu_mask_write(0xFD1A0038, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFD1A0050, 0x00003F00U, 0x00000300U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_clock_init_data(void)
+++{
+++	psu_mask_write(0xFF5E005C, 0x063F3F07U, 0x06010C00U);
+++	psu_mask_write(0xFF5E0100, 0x013F3F07U, 0x01010600U);
+++	psu_mask_write(0xFF5E0060, 0x023F3F07U, 0x02010600U);
+++	psu_mask_write(0xFF5E004C, 0x023F3F07U, 0x02031900U);
+++	psu_mask_write(0xFF5E0068, 0x013F3F07U, 0x01010C00U);
+++	psu_mask_write(0xFF5E0070, 0x013F3F07U, 0x01010402U);
+++	psu_mask_write(0xFF18030C, 0x00020000U, 0x00000000U);
+++	psu_mask_write(0xFF5E0074, 0x013F3F07U, 0x01010F00U);
+++	psu_mask_write(0xFF5E0120, 0x013F3F07U, 0x01010F00U);
+++	psu_mask_write(0xFF5E0124, 0x013F3F07U, 0x01010F00U);
+++	psu_mask_write(0xFF5E0090, 0x01003F07U, 0x01000302U);
+++	psu_mask_write(0xFF5E009C, 0x01003F07U, 0x01000300U);
+++	psu_mask_write(0xFF5E00A4, 0x01003F07U, 0x01000800U);
+++	psu_mask_write(0xFF5E00A8, 0x01003F07U, 0x01000302U);
+++	psu_mask_write(0xFF5E00AC, 0x01003F07U, 0x01000F02U);
+++	psu_mask_write(0xFF5E00B0, 0x01003F07U, 0x01000602U);
+++	psu_mask_write(0xFF5E00B8, 0x01003F07U, 0x01000302U);
+++	psu_mask_write(0xFF5E00C0, 0x013F3F07U, 0x01010F00U);
+++	psu_mask_write(0xFF5E00C4, 0x013F3F07U, 0x01011402U);
+++	psu_mask_write(0xFF5E00C8, 0x013F3F07U, 0x01010900U);
+++	psu_mask_write(0xFF5E00CC, 0x013F3F07U, 0x01010402U);
+++	psu_mask_write(0xFF5E0108, 0x013F3F07U, 0x01011E02U);
+++	psu_mask_write(0xFF5E0104, 0x00000007U, 0x00000000U);
+++	psu_mask_write(0xFF5E0128, 0x01003F07U, 0x01000104U);
+++	psu_mask_write(0xFD1A0060, 0x03003F07U, 0x03000100U);
+++	psu_mask_write(0xFD1A0068, 0x01003F07U, 0x01000200U);
+++	psu_mask_write(0xFD1A0080, 0x00003F07U, 0x00000200U);
+++	psu_mask_write(0xFD1A00B8, 0x01003F07U, 0x01000200U);
+++	psu_mask_write(0xFD1A00BC, 0x01003F07U, 0x01000200U);
+++	psu_mask_write(0xFD1A00C0, 0x01003F07U, 0x01000203U);
+++	psu_mask_write(0xFD1A00C4, 0x01003F07U, 0x01000502U);
+++	psu_mask_write(0xFD1A00F8, 0x00003F07U, 0x00000200U);
+++	psu_mask_write(0xFF180380, 0x000000FFU, 0x00000000U);
+++	psu_mask_write(0xFD610100, 0x00000001U, 0x00000000U);
+++	psu_mask_write(0xFF180300, 0x00000001U, 0x00000000U);
+++	psu_mask_write(0xFF410050, 0x00000001U, 0x00000000U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_ddr_init_data(void)
+++{
+++	psu_mask_write(0xFD1A0108, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFD070000, 0xE30FBE3DU, 0x81040010U);
+++	psu_mask_write(0xFD070010, 0x8000F03FU, 0x00000030U);
+++	psu_mask_write(0xFD070020, 0x000003F3U, 0x00000200U);
+++	psu_mask_write(0xFD070024, 0xFFFFFFFFU, 0x00800000U);
+++	psu_mask_write(0xFD070030, 0x0000007FU, 0x00000000U);
+++	psu_mask_write(0xFD070034, 0x00FFFF1FU, 0x00408410U);
+++	psu_mask_write(0xFD070050, 0x00F1F1F4U, 0x00210000U);
+++	psu_mask_write(0xFD070054, 0x0FFF0FFFU, 0x00000000U);
+++	psu_mask_write(0xFD070060, 0x00000073U, 0x00000001U);
+++	psu_mask_write(0xFD070064, 0x0FFF83FFU, 0x008180BBU);
+++	psu_mask_write(0xFD070070, 0x00000017U, 0x00000010U);
+++	psu_mask_write(0xFD070074, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD0700C4, 0x3F000391U, 0x10000200U);
+++	psu_mask_write(0xFD0700C8, 0x01FF1F3FU, 0x0040051FU);
+++	psu_mask_write(0xFD0700D0, 0xC3FF0FFFU, 0x00020106U);
+++	psu_mask_write(0xFD0700D4, 0x01FF7F0FU, 0x00020000U);
+++	psu_mask_write(0xFD0700D8, 0x0000FF0FU, 0x00002305U);
+++	psu_mask_write(0xFD0700DC, 0xFFFFFFFFU, 0x07300301U);
+++	psu_mask_write(0xFD0700E0, 0xFFFFFFFFU, 0x00200200U);
+++	psu_mask_write(0xFD0700E4, 0x00FF03FFU, 0x00210004U);
+++	psu_mask_write(0xFD0700E8, 0xFFFFFFFFU, 0x000006C0U);
+++	psu_mask_write(0xFD0700EC, 0xFFFF0000U, 0x08190000U);
+++	psu_mask_write(0xFD0700F0, 0x0000003FU, 0x00000010U);
+++	psu_mask_write(0xFD0700F4, 0x00000FFFU, 0x0000066FU);
+++	psu_mask_write(0xFD070100, 0x7F3F7F3FU, 0x11102412U);
+++	psu_mask_write(0xFD070104, 0x001F1F7FU, 0x0004041AU);
+++	psu_mask_write(0xFD070108, 0x3F3F3F3FU, 0x0708060DU);
+++	psu_mask_write(0xFD07010C, 0x3FF3F3FFU, 0x0050400CU);
+++	psu_mask_write(0xFD070110, 0x1F0F0F1FU, 0x08030409U);
+++	psu_mask_write(0xFD070114, 0x0F0F3F1FU, 0x06060403U);
+++	psu_mask_write(0xFD070118, 0x0F0F000FU, 0x01010004U);
+++	psu_mask_write(0xFD07011C, 0x00000F0FU, 0x00000606U);
+++	psu_mask_write(0xFD070120, 0x7F7F7F7FU, 0x04040D07U);
+++	psu_mask_write(0xFD070124, 0x40070F3FU, 0x0002030BU);
+++	psu_mask_write(0xFD07012C, 0x7F1F031FU, 0x1207010EU);
+++	psu_mask_write(0xFD070130, 0x00030F1FU, 0x00020608U);
+++	psu_mask_write(0xFD070180, 0xF7FF03FFU, 0x81000040U);
+++	psu_mask_write(0xFD070184, 0x3FFFFFFFU, 0x020196E5U);
+++	psu_mask_write(0xFD070190, 0x1FBFBF3FU, 0x048B820BU);
+++	psu_mask_write(0xFD070194, 0xF31F0F0FU, 0x00030304U);
+++	psu_mask_write(0xFD070198, 0x0FF1F1F1U, 0x07000101U);
+++	psu_mask_write(0xFD07019C, 0x000000F1U, 0x00000021U);
+++	psu_mask_write(0xFD0701A0, 0xC3FF03FFU, 0x00400003U);
+++	psu_mask_write(0xFD0701A4, 0x00FF00FFU, 0x00C800FFU);
+++	psu_mask_write(0xFD0701B0, 0x00000007U, 0x00000000U);
+++	psu_mask_write(0xFD0701B4, 0x00003F3FU, 0x00000909U);
+++	psu_mask_write(0xFD0701C0, 0x00000007U, 0x00000001U);
+++	psu_mask_write(0xFD070200, 0x0000001FU, 0x0000001FU);
+++	psu_mask_write(0xFD070204, 0x001F1F1FU, 0x001F0909U);
+++	psu_mask_write(0xFD070208, 0x0F0F0F0FU, 0x00000000U);
+++	psu_mask_write(0xFD07020C, 0x0F0F0F0FU, 0x00000000U);
+++	psu_mask_write(0xFD070210, 0x00000F0FU, 0x00000F0FU);
+++	psu_mask_write(0xFD070214, 0x0F0F0F0FU, 0x070F0707U);
+++	psu_mask_write(0xFD070218, 0x8F0F0F0FU, 0x07070707U);
+++	psu_mask_write(0xFD07021C, 0x00000F0FU, 0x00000F0FU);
+++	psu_mask_write(0xFD070220, 0x00001F1FU, 0x00001F08U);
+++	psu_mask_write(0xFD070224, 0x0F0F0F0FU, 0x07070707U);
+++	psu_mask_write(0xFD070228, 0x0F0F0F0FU, 0x07070707U);
+++	psu_mask_write(0xFD07022C, 0x0000000FU, 0x00000007U);
+++	psu_mask_write(0xFD070240, 0x0F1F0F7CU, 0x06000600U);
+++	psu_mask_write(0xFD070244, 0x00003333U, 0x00000001U);
+++	psu_mask_write(0xFD070250, 0x7FFF3F07U, 0x01002001U);
+++	psu_mask_write(0xFD070264, 0xFF00FFFFU, 0x08000040U);
+++	psu_mask_write(0xFD07026C, 0xFF00FFFFU, 0x08000040U);
+++	psu_mask_write(0xFD070280, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD070284, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD070288, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD07028C, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD070290, 0x0000FFFFU, 0x00000000U);
+++	psu_mask_write(0xFD070294, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD070300, 0x00000011U, 0x00000000U);
+++	psu_mask_write(0xFD07030C, 0x80000033U, 0x00000000U);
+++	psu_mask_write(0xFD070320, 0x00000001U, 0x00000000U);
+++	psu_mask_write(0xFD070400, 0x00000111U, 0x00000001U);
+++	psu_mask_write(0xFD070404, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070408, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070490, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD070494, 0x0033000FU, 0x0020000BU);
+++	psu_mask_write(0xFD070498, 0x07FF07FFU, 0x00000000U);
+++	psu_mask_write(0xFD0704B4, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD0704B8, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070540, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD070544, 0x03330F0FU, 0x02000B03U);
+++	psu_mask_write(0xFD070548, 0x07FF07FFU, 0x00000000U);
+++	psu_mask_write(0xFD070564, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070568, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD0705F0, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD0705F4, 0x03330F0FU, 0x02000B03U);
+++	psu_mask_write(0xFD0705F8, 0x07FF07FFU, 0x00000000U);
+++	psu_mask_write(0xFD070614, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070618, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD0706A0, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD0706A4, 0x0033000FU, 0x00100003U);
+++	psu_mask_write(0xFD0706A8, 0x07FF07FFU, 0x0000004FU);
+++	psu_mask_write(0xFD0706AC, 0x0033000FU, 0x00100003U);
+++	psu_mask_write(0xFD0706B0, 0x000007FFU, 0x0000004FU);
+++	psu_mask_write(0xFD0706C4, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD0706C8, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070750, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD070754, 0x0033000FU, 0x00100003U);
+++	psu_mask_write(0xFD070758, 0x07FF07FFU, 0x0000004FU);
+++	psu_mask_write(0xFD07075C, 0x0033000FU, 0x00100003U);
+++	psu_mask_write(0xFD070760, 0x000007FFU, 0x0000004FU);
+++	psu_mask_write(0xFD070774, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070778, 0x000073FFU, 0x0000200FU);
+++	psu_mask_write(0xFD070800, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD070804, 0x0033000FU, 0x00100003U);
+++	psu_mask_write(0xFD070808, 0x07FF07FFU, 0x0000004FU);
+++	psu_mask_write(0xFD07080C, 0x0033000FU, 0x00100003U);
+++	psu_mask_write(0xFD070810, 0x000007FFU, 0x0000004FU);
+++	psu_mask_write(0xFD070F04, 0x000001FFU, 0x00000000U);
+++	psu_mask_write(0xFD070F08, 0x000000FFU, 0x00000000U);
+++	psu_mask_write(0xFD070F0C, 0x000001FFU, 0x00000010U);
+++	psu_mask_write(0xFD070F10, 0x000000FFU, 0x0000000FU);
+++	psu_mask_write(0xFD072190, 0x1FBFBF3FU, 0x07828002U);
+++	psu_mask_write(0xFD1A0108, 0x0000000CU, 0x00000000U);
+++	psu_mask_write(0xFD080010, 0xFFFFFFFFU, 0x07001E00U);
+++	psu_mask_write(0xFD080018, 0xFFFFFFFFU, 0x00F10010U);
+++	psu_mask_write(0xFD08001C, 0xFFFFFFFFU, 0x55AA5480U);
+++	psu_mask_write(0xFD080024, 0xFFFFFFFFU, 0x010100F4U);
+++	psu_mask_write(0xFD080040, 0xFFFFFFFFU, 0x42C21590U);
+++	psu_mask_write(0xFD080044, 0xFFFFFFFFU, 0xD05512C0U);
+++	psu_mask_write(0xFD080068, 0xFFFFFFFFU, 0x01100000U);
+++	psu_mask_write(0xFD080090, 0xFFFFFFFFU, 0x02A04161U);
+++	psu_mask_write(0xFD0800C0, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD0800C4, 0xFFFFFFFFU, 0x000000E0U);
+++	psu_mask_write(0xFD080100, 0xFFFFFFFFU, 0x0800040CU);
+++	psu_mask_write(0xFD080110, 0xFFFFFFFFU, 0x07240F08U);
+++	psu_mask_write(0xFD080114, 0xFFFFFFFFU, 0x28200008U);
+++	psu_mask_write(0xFD080118, 0xFFFFFFFFU, 0x000F0300U);
+++	psu_mask_write(0xFD08011C, 0xFFFFFFFFU, 0x83000800U);
+++	psu_mask_write(0xFD080120, 0xFFFFFFFFU, 0x01762B07U);
+++	psu_mask_write(0xFD080124, 0xFFFFFFFFU, 0x00330F08U);
+++	psu_mask_write(0xFD080128, 0xFFFFFFFFU, 0x00000E0FU);
+++	psu_mask_write(0xFD080140, 0xFFFFFFFFU, 0x08400020U);
+++	psu_mask_write(0xFD080144, 0xFFFFFFFFU, 0x00000C80U);
+++	psu_mask_write(0xFD080150, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080154, 0xFFFFFFFFU, 0x00000200U);
+++	psu_mask_write(0xFD080180, 0xFFFFFFFFU, 0x00000630U);
+++	psu_mask_write(0xFD080184, 0xFFFFFFFFU, 0x00000301U);
+++	psu_mask_write(0xFD080188, 0xFFFFFFFFU, 0x00000020U);
+++	psu_mask_write(0xFD08018C, 0xFFFFFFFFU, 0x00000200U);
+++	psu_mask_write(0xFD080190, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080194, 0xFFFFFFFFU, 0x000006C0U);
+++	psu_mask_write(0xFD080198, 0xFFFFFFFFU, 0x00000819U);
+++	psu_mask_write(0xFD0801AC, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD0801B0, 0xFFFFFFFFU, 0x0000004DU);
+++	psu_mask_write(0xFD0801B4, 0xFFFFFFFFU, 0x00000008U);
+++	psu_mask_write(0xFD0801B8, 0xFFFFFFFFU, 0x0000004DU);
+++	psu_mask_write(0xFD0801D8, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080200, 0xFFFFFFFFU, 0x800091C7U);
+++	psu_mask_write(0xFD080204, 0xFFFFFFFFU, 0x00010236U);
+++	psu_mask_write(0xFD080240, 0xFFFFFFFFU, 0x00141054U);
+++	psu_mask_write(0xFD080250, 0xFFFFFFFFU, 0x00088000U);
+++	psu_mask_write(0xFD080414, 0xFFFFFFFFU, 0x12341000U);
+++	psu_mask_write(0xFD0804F4, 0xFFFFFFFFU, 0x00000005U);
+++	psu_mask_write(0xFD080500, 0xFFFFFFFFU, 0x30000028U);
+++	psu_mask_write(0xFD080508, 0xFFFFFFFFU, 0x0A000000U);
+++	psu_mask_write(0xFD08050C, 0xFFFFFFFFU, 0x00000009U);
+++	psu_mask_write(0xFD080510, 0xFFFFFFFFU, 0x0A000000U);
+++	psu_mask_write(0xFD080520, 0xFFFFFFFFU, 0x0300B0CEU);
+++	psu_mask_write(0xFD080528, 0xFFFFFFFFU, 0xF9032019U);
+++	psu_mask_write(0xFD08052C, 0xFFFFFFFFU, 0x07F001E3U);
+++	psu_mask_write(0xFD080544, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080548, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080558, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD08055C, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080560, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080564, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080680, 0xFFFFFFFFU, 0x008AAA58U);
+++	psu_mask_write(0xFD080684, 0xFFFFFFFFU, 0x000079DDU);
+++	psu_mask_write(0xFD080694, 0xFFFFFFFFU, 0x01E10210U);
+++	psu_mask_write(0xFD080698, 0xFFFFFFFFU, 0x01E10000U);
+++	psu_mask_write(0xFD0806A4, 0xFFFFFFFFU, 0x00087BDBU);
+++	psu_mask_write(0xFD080700, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080704, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD08070C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080710, 0xFFFFFFFFU, 0x0E00B03CU);
+++	psu_mask_write(0xFD080714, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080718, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080800, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080804, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD08080C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080810, 0xFFFFFFFFU, 0x0E00B03CU);
+++	psu_mask_write(0xFD080814, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080818, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080900, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080904, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD08090C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080910, 0xFFFFFFFFU, 0x0E00B004U);
+++	psu_mask_write(0xFD080914, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080918, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080A00, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080A04, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD080A0C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080A10, 0xFFFFFFFFU, 0x0E00B004U);
+++	psu_mask_write(0xFD080A14, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080A18, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080B00, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080B04, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD080B08, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080B0C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080B10, 0xFFFFFFFFU, 0x0E00B004U);
+++	psu_mask_write(0xFD080B14, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080B18, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080C00, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080C04, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD080C08, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080C0C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080C10, 0xFFFFFFFFU, 0x0E00B03CU);
+++	psu_mask_write(0xFD080C14, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080C18, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080D00, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080D04, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD080D08, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080D0C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080D10, 0xFFFFFFFFU, 0x0E00B004U);
+++	psu_mask_write(0xFD080D14, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080D18, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080E00, 0xFFFFFFFFU, 0x40800604U);
+++	psu_mask_write(0xFD080E04, 0xFFFFFFFFU, 0x00007FFFU);
+++	psu_mask_write(0xFD080E08, 0xFFFFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFD080E0C, 0xFFFFFFFFU, 0x3F000008U);
+++	psu_mask_write(0xFD080E10, 0xFFFFFFFFU, 0x0E00B03CU);
+++	psu_mask_write(0xFD080E14, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080E18, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD080F00, 0xFFFFFFFFU, 0x80803660U);
+++	psu_mask_write(0xFD080F04, 0xFFFFFFFFU, 0x55556000U);
+++	psu_mask_write(0xFD080F08, 0xFFFFFFFFU, 0xAAAAAAAAU);
+++	psu_mask_write(0xFD080F0C, 0xFFFFFFFFU, 0x0029A4A4U);
+++	psu_mask_write(0xFD080F10, 0xFFFFFFFFU, 0x0C00B000U);
+++	psu_mask_write(0xFD080F14, 0xFFFFFFFFU, 0x09095555U);
+++	psu_mask_write(0xFD080F18, 0xFFFFFFFFU, 0x09092B2BU);
+++	psu_mask_write(0xFD081400, 0xFFFFFFFFU, 0x2A019FFEU);
+++	psu_mask_write(0xFD081404, 0xFFFFFFFFU, 0x01100000U);
+++	psu_mask_write(0xFD08141C, 0xFFFFFFFFU, 0x01264300U);
+++	psu_mask_write(0xFD08142C, 0xFFFFFFFFU, 0x00041800U);
+++	psu_mask_write(0xFD081430, 0xFFFFFFFFU, 0x70800000U);
+++	psu_mask_write(0xFD081440, 0xFFFFFFFFU, 0x2A019FFEU);
+++	psu_mask_write(0xFD081444, 0xFFFFFFFFU, 0x01100000U);
+++	psu_mask_write(0xFD08145C, 0xFFFFFFFFU, 0x01264300U);
+++	psu_mask_write(0xFD08146C, 0xFFFFFFFFU, 0x00041800U);
+++	psu_mask_write(0xFD081470, 0xFFFFFFFFU, 0x70800000U);
+++	psu_mask_write(0xFD081480, 0xFFFFFFFFU, 0x2A019FFEU);
+++	psu_mask_write(0xFD081484, 0xFFFFFFFFU, 0x01100000U);
+++	psu_mask_write(0xFD08149C, 0xFFFFFFFFU, 0x01264300U);
+++	psu_mask_write(0xFD0814AC, 0xFFFFFFFFU, 0x00041800U);
+++	psu_mask_write(0xFD0814B0, 0xFFFFFFFFU, 0x70800000U);
+++	psu_mask_write(0xFD0814C0, 0xFFFFFFFFU, 0x2A019FFEU);
+++	psu_mask_write(0xFD0814C4, 0xFFFFFFFFU, 0x01100000U);
+++	psu_mask_write(0xFD0814DC, 0xFFFFFFFFU, 0x01264300U);
+++	psu_mask_write(0xFD0814EC, 0xFFFFFFFFU, 0x00041800U);
+++	psu_mask_write(0xFD0814F0, 0xFFFFFFFFU, 0x70800000U);
+++	psu_mask_write(0xFD081500, 0xFFFFFFFFU, 0x15019FFEU);
+++	psu_mask_write(0xFD081504, 0xFFFFFFFFU, 0x21100000U);
+++	psu_mask_write(0xFD08151C, 0xFFFFFFFFU, 0x01266300U);
+++	psu_mask_write(0xFD08152C, 0xFFFFFFFFU, 0x00041800U);
+++	psu_mask_write(0xFD081530, 0xFFFFFFFFU, 0x70400000U);
+++	psu_mask_write(0xFD0817DC, 0xFFFFFFFFU, 0x012643C4U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_ddr_qos_init_data(void)
+++{
+++	return 1;
+++}
+++
+++static unsigned long psu_mio_init_data(void)
+++{
+++	psu_mask_write(0xFF180000, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180004, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180008, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF18000C, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180010, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180014, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180018, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF18001C, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180020, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180024, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180028, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF18002C, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180030, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180034, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180038, 0x000000FEU, 0x00000040U);
+++	psu_mask_write(0xFF18003C, 0x000000FEU, 0x00000040U);
+++	psu_mask_write(0xFF180040, 0x000000FEU, 0x00000040U);
+++	psu_mask_write(0xFF180044, 0x000000FEU, 0x00000040U);
+++	psu_mask_write(0xFF180048, 0x000000FEU, 0x000000C0U);
+++	psu_mask_write(0xFF18004C, 0x000000FEU, 0x000000C0U);
+++	psu_mask_write(0xFF180050, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180054, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180058, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF18005C, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180060, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180064, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180068, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF18006C, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180070, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180074, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180078, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF18007C, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF180080, 0x000000FEU, 0x00000008U);
+++	psu_mask_write(0xFF180084, 0x000000FEU, 0x00000008U);
+++	psu_mask_write(0xFF180098, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF18009C, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800A0, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800A4, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800A8, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800AC, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF1800B0, 0x000000FEU, 0x00000000U);
+++	psu_mask_write(0xFF1800B4, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800B8, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800BC, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800C0, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800C4, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800C8, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800CC, 0x000000FEU, 0x00000010U);
+++	psu_mask_write(0xFF1800D0, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800D4, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800D8, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800DC, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800E0, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800E4, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800E8, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800EC, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800F0, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800F4, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800F8, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF1800FC, 0x000000FEU, 0x00000004U);
+++	psu_mask_write(0xFF180100, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180104, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180108, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF18010C, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180110, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180114, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180118, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF18011C, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180120, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180124, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180128, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF18012C, 0x000000FEU, 0x00000002U);
+++	psu_mask_write(0xFF180130, 0x000000FEU, 0x000000C0U);
+++	psu_mask_write(0xFF180134, 0x000000FEU, 0x000000C0U);
+++	psu_mask_write(0xFF180204, 0xFFFFFFFFU, 0x00040000U);
+++	psu_mask_write(0xFF180208, 0xFFFFFFFFU, 0x00B02000U);
+++	psu_mask_write(0xFF18020C, 0x00003FFFU, 0x00000FC0U);
+++	psu_mask_write(0xFF180138, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF18013C, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180140, 0x03FFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFF180144, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180148, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF18014C, 0x03FFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFF180154, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180158, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF18015C, 0x03FFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFF180160, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180164, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180168, 0x03FFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFF180170, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180174, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180178, 0x03FFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFF18017C, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180180, 0x03FFFFFFU, 0x03FFFFFFU);
+++	psu_mask_write(0xFF180184, 0x03FFFFFFU, 0x00000000U);
+++	psu_mask_write(0xFF180200, 0x0000000FU, 0x00000000U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_peripherals_pre_init_data(void)
+++{
+++	psu_mask_write(0xFF5E0108, 0x013F3F07U, 0x01012302U);
+++	psu_mask_write(0xFF5E0238, 0x00000001U, 0x00000001U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_peripherals_init_data(void)
+++{
+++	psu_mask_write(0xFD1A0100, 0x00008044U, 0x00000000U);
+++	psu_mask_write(0xFF5E0238, 0x001A0000U, 0x00000000U);
+++	psu_mask_write(0xFF5E023C, 0x0093C018U, 0x00000000U);
+++	psu_mask_write(0xFF5E0230, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFF5E0238, 0x00000001U, 0x00000000U);
+++	psu_mask_write(0xFF180390, 0x00000004U, 0x00000004U);
+++	psu_mask_write(0xFF5E023C, 0x00000400U, 0x00000000U);
+++	psu_mask_write(0xFF5E0238, 0x00000040U, 0x00000000U);
+++	psu_mask_write(0xFF180310, 0x00008000U, 0x00000000U);
+++	psu_mask_write(0xFF180320, 0x33840000U, 0x02840000U);
+++	psu_mask_write(0xFF18031C, 0x7FFE0000U, 0x64500000U);
+++	psu_mask_write(0xFF180358, 0x00000008U, 0x00000008U);
+++	psu_mask_write(0xFF180324, 0x03C00000U, 0x00000000U);
+++	psu_mask_write(0xFF5E0238, 0x00000600U, 0x00000000U);
+++	psu_mask_write(0xFF5E0238, 0x00008000U, 0x00000000U);
+++	psu_mask_write(0xFF5E0238, 0x00000002U, 0x00000000U);
+++	psu_mask_write(0xFF000034, 0x000000FFU, 0x00000005U);
+++	psu_mask_write(0xFF000018, 0x0000FFFFU, 0x0000008FU);
+++	psu_mask_write(0xFF000000, 0x000001FFU, 0x00000017U);
+++	psu_mask_write(0xFF000004, 0x000003FFU, 0x00000020U);
+++	psu_mask_write(0xFF5E0238, 0x00040000U, 0x00000000U);
+++	psu_mask_write(0xFF4B0024, 0x000000FFU, 0x000000FFU);
+++	psu_mask_write(0xFFCA5000, 0x00001FFFU, 0x00000000U);
+++	psu_mask_write(0xFD5C0060, 0x000F000FU, 0x00000000U);
+++	psu_mask_write(0xFFA60040, 0x80000000U, 0x80000000U);
+++	psu_mask_write(0xFF260020, 0xFFFFFFFFU, 0x01FC9F08U);
+++	psu_mask_write(0xFF260000, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFF5E0250, 0x00000F0FU, 0x00000202U);
+++
+++	mask_delay(1);
+++	psu_mask_write(0xFF5E0250, 0x00000F0FU, 0x00000002U);
+++
+++	mask_delay(5);
+++	psu_mask_write(0xFF5E0250, 0x00000F0FU, 0x00000202U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_serdes_init_data(void)
+++{
+++	psu_mask_write(0xFD410008, 0x0000001FU, 0x00000008U);
+++	psu_mask_write(0xFD402868, 0x00000080U, 0x00000080U);
+++	psu_mask_write(0xFD40A094, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD40A368, 0x000000FFU, 0x00000038U);
+++	psu_mask_write(0xFD40A36C, 0x00000007U, 0x00000003U);
+++	psu_mask_write(0xFD40A370, 0x000000FFU, 0x000000F4U);
+++	psu_mask_write(0xFD40A374, 0x000000FFU, 0x00000031U);
+++	psu_mask_write(0xFD40A378, 0x000000FFU, 0x00000002U);
+++	psu_mask_write(0xFD40A37C, 0x00000033U, 0x00000030U);
+++	psu_mask_write(0xFD40906C, 0x00000003U, 0x00000003U);
+++	psu_mask_write(0xFD4080F4, 0x00000003U, 0x00000003U);
+++	psu_mask_write(0xFD4090CC, 0x00000020U, 0x00000020U);
+++	psu_mask_write(0xFD401074, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD405074, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD409074, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD40D074, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD401994, 0x00000007U, 0x00000007U);
+++	psu_mask_write(0xFD405994, 0x00000007U, 0x00000007U);
+++	psu_mask_write(0xFD40989C, 0x00000080U, 0x00000080U);
+++	psu_mask_write(0xFD4098F8, 0x000000FFU, 0x0000001AU);
+++	psu_mask_write(0xFD4098FC, 0x000000FFU, 0x0000001AU);
+++	psu_mask_write(0xFD409990, 0x000000FFU, 0x00000010U);
+++	psu_mask_write(0xFD409924, 0x000000FFU, 0x000000FEU);
+++	psu_mask_write(0xFD409928, 0x000000FFU, 0x00000000U);
+++	psu_mask_write(0xFD409900, 0x000000FFU, 0x0000001AU);
+++	psu_mask_write(0xFD40992C, 0x000000FFU, 0x00000000U);
+++	psu_mask_write(0xFD409980, 0x000000FFU, 0x000000FFU);
+++	psu_mask_write(0xFD409914, 0x000000FFU, 0x000000F7U);
+++	psu_mask_write(0xFD409918, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD409940, 0x000000FFU, 0x000000F7U);
+++	psu_mask_write(0xFD409944, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFD409994, 0x00000007U, 0x00000007U);
+++	psu_mask_write(0xFD40D994, 0x00000007U, 0x00000007U);
+++	psu_mask_write(0xFD40107C, 0x0000000FU, 0x00000001U);
+++	psu_mask_write(0xFD40507C, 0x0000000FU, 0x00000001U);
+++	psu_mask_write(0xFD40907C, 0x0000000FU, 0x00000001U);
+++	psu_mask_write(0xFD40D07C, 0x0000000FU, 0x00000001U);
+++	psu_mask_write(0xFD4019A4, 0x000000FFU, 0x000000FFU);
+++	psu_mask_write(0xFD401038, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD40102C, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD4059A4, 0x000000FFU, 0x000000FFU);
+++	psu_mask_write(0xFD405038, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD40502C, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD4099A4, 0x000000FFU, 0x000000FFU);
+++	psu_mask_write(0xFD409038, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD40902C, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD40D9A4, 0x000000FFU, 0x000000FFU);
+++	psu_mask_write(0xFD40D038, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD40D02C, 0x00000040U, 0x00000040U);
+++	psu_mask_write(0xFD4019AC, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD4059AC, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD4099AC, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD40D9AC, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD401978, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD405978, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD409978, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD40D978, 0x00000010U, 0x00000010U);
+++	psu_mask_write(0xFD410014, 0x00000007U, 0x00000003U);
+++	return 1;
+++}
+++
+++static unsigned long psu_resetout_init_data(void)
+++{
+++	psu_mask_write(0xFF5E023C, 0x00000400U, 0x00000000U);
+++	psu_mask_write(0xFF9D0080, 0x00000001U, 0x00000001U);
+++	psu_mask_write(0xFF9D007C, 0x00000001U, 0x00000000U);
+++	psu_mask_write(0xFF5E023C, 0x00000140U, 0x00000000U);
+++	psu_mask_write(0xFF5E0230, 0x00000008U, 0x00000000U);
+++	psu_mask_write(0xFE20C200, 0x00023FFFU, 0x00022457U);
+++	psu_mask_write(0xFE20C630, 0x003FFF00U, 0x00000000U);
+++	psu_mask_write(0xFE20C11C, 0x00000600U, 0x00000600U);
+++	psu_mask_write(0xFE20C12C, 0x00004000U, 0x00004000U);
+++	psu_mask_write(0xFD480064, 0x00000200U, 0x00000200U);
+++	mask_poll(0xFD40A3E4, 0x00000010U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_resetin_init_data(void)
+++{
+++	psu_mask_write(0xFF5E023C, 0x00000540U, 0x00000540U);
+++	psu_mask_write(0xFF5E0230, 0x00000008U, 0x00000008U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_afi_config(void)
+++{
+++	psu_mask_write(0xFD1A0100, 0x00001F80U, 0x00000000U);
+++	psu_mask_write(0xFF5E023C, 0x00080000U, 0x00000000U);
+++	psu_mask_write(0xFD615000, 0x00000300U, 0x00000000U);
+++	psu_mask_write(0xFF419000, 0x00000300U, 0x00000000U);
+++	psu_mask_write(0xFD360000, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD370000, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD380000, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD390000, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD360014, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD370014, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD380014, 0x00000003U, 0x00000000U);
+++	psu_mask_write(0xFD390014, 0x00000003U, 0x00000000U);
+++
+++	return 1;
+++}
+++
+++static unsigned long psu_ddr_phybringup_data(void)
+++{
+++	unsigned int regval = 0;
+++	unsigned int pll_retry = 10;
+++	unsigned int pll_locked = 0;
+++
+++	while ((pll_retry > 0) && (!pll_locked)) {
+++		Xil_Out32(0xFD080004, 0x00040010);
+++		Xil_Out32(0xFD080004, 0x00040011);
+++
+++		while ((Xil_In32(0xFD080030) & 0x1) != 1)
+++			;
+++		pll_locked = (Xil_In32(0xFD080030) & 0x80000000)
+++		    >> 31;
+++		pll_locked &= (Xil_In32(0xFD0807E0) & 0x10000)
+++		    >> 16;
+++		pll_locked &= (Xil_In32(0xFD0809E0) & 0x10000)
+++		    >> 16;
+++		pll_locked &= (Xil_In32(0xFD080BE0) & 0x10000)
+++		    >> 16;
+++		pll_locked &= (Xil_In32(0xFD080DE0) & 0x10000)
+++		    >> 16;
+++		pll_retry--;
+++	}
+++	Xil_Out32(0xFD0800C4, Xil_In32(0xFD0800C4) | (pll_retry << 16));
+++	if (!pll_locked)
+++		return 0;
+++
+++	Xil_Out32(0xFD080004U, 0x00040063U);
+++
+++	while ((Xil_In32(0xFD080030U) & 0x0000000FU) != 0x0000000FU)
+++		;
+++	prog_reg(0xFD080004U, 0x00000001U, 0x00000000U, 0x00000001U);
+++
+++	while ((Xil_In32(0xFD080030U) & 0x000000FFU) != 0x0000001FU)
+++		;
+++	Xil_Out32(0xFD0701B0U, 0x00000001U);
+++	Xil_Out32(0xFD070320U, 0x00000001U);
+++	while ((Xil_In32(0xFD070004U) & 0x0000000FU) != 0x00000001U)
+++		;
+++	prog_reg(0xFD080014U, 0x00000040U, 0x00000006U, 0x00000001U);
+++	Xil_Out32(0xFD080004, 0x0004FE01);
+++	regval = Xil_In32(0xFD080030);
+++	while (regval != 0x80000FFF)
+++		regval = Xil_In32(0xFD080030);
+++	regval = ((Xil_In32(0xFD080030) & 0x1FFF0000) >> 18);
+++	if (regval != 0)
+++		return 0;
+++
+++	Xil_Out32(0xFD080200U, 0x100091C7U);
+++	int cur_R006_tREFPRD;
+++
+++	cur_R006_tREFPRD = (Xil_In32(0xFD080018U) & 0x0003FFFFU) >> 0x00000000U;
+++	prog_reg(0xFD080018, 0x3FFFF, 0x0, cur_R006_tREFPRD);
+++
+++	prog_reg(0xFD08001CU, 0x00000018U, 0x00000003U, 0x00000003U);
+++	prog_reg(0xFD08142CU, 0x00000030U, 0x00000004U, 0x00000003U);
+++	prog_reg(0xFD08146CU, 0x00000030U, 0x00000004U, 0x00000003U);
+++	prog_reg(0xFD0814ACU, 0x00000030U, 0x00000004U, 0x00000003U);
+++	prog_reg(0xFD0814ECU, 0x00000030U, 0x00000004U, 0x00000003U);
+++	prog_reg(0xFD08152CU, 0x00000030U, 0x00000004U, 0x00000003U);
+++
+++	Xil_Out32(0xFD080004, 0x00060001);
+++	regval = Xil_In32(0xFD080030);
+++	while ((regval & 0x80004001) != 0x80004001)
+++		regval = Xil_In32(0xFD080030);
+++
+++	prog_reg(0xFD08001CU, 0x00000018U, 0x00000003U, 0x00000000U);
+++	prog_reg(0xFD08142CU, 0x00000030U, 0x00000004U, 0x00000000U);
+++	prog_reg(0xFD08146CU, 0x00000030U, 0x00000004U, 0x00000000U);
+++	prog_reg(0xFD0814ACU, 0x00000030U, 0x00000004U, 0x00000000U);
+++	prog_reg(0xFD0814ECU, 0x00000030U, 0x00000004U, 0x00000000U);
+++	prog_reg(0xFD08152CU, 0x00000030U, 0x00000004U, 0x00000000U);
+++
+++	Xil_Out32(0xFD080200U, 0x800091C7U);
+++	prog_reg(0xFD080018, 0x3FFFF, 0x0, cur_R006_tREFPRD);
+++
+++	Xil_Out32(0xFD080004, 0x0000C001);
+++	regval = Xil_In32(0xFD080030);
+++	while ((regval & 0x80000C01) != 0x80000C01)
+++		regval = Xil_In32(0xFD080030);
+++
+++	Xil_Out32(0xFD070180U, 0x01000040U);
+++	Xil_Out32(0xFD070060U, 0x00000000U);
+++	prog_reg(0xFD080014U, 0x00000040U, 0x00000006U, 0x00000000U);
+++
+++	return 1;
+++}
+++
+++static int serdes_enb_coarse_saturation(void)
+++{
+++	Xil_Out32(0xFD402094, 0x00000010);
+++	Xil_Out32(0xFD406094, 0x00000010);
+++	Xil_Out32(0xFD40A094, 0x00000010);
+++	Xil_Out32(0xFD40E094, 0x00000010);
+++	return 1;
+++}
+++
+++static int serdes_fixcal_code(void)
+++{
+++	int maskstatus = 1;
+++	unsigned int rdata = 0;
+++	unsigned int match_pmos_code[23];
+++	unsigned int match_nmos_code[23];
+++	unsigned int match_ical_code[7];
+++	unsigned int match_rcal_code[7];
+++	unsigned int p_code = 0;
+++	unsigned int n_code = 0;
+++	unsigned int i_code = 0;
+++	unsigned int r_code = 0;
+++	unsigned int repeat_count = 0;
+++	unsigned int L3_TM_CALIB_DIG20 = 0;
+++	unsigned int L3_TM_CALIB_DIG19 = 0;
+++	unsigned int L3_TM_CALIB_DIG18 = 0;
+++	unsigned int L3_TM_CALIB_DIG16 = 0;
+++	unsigned int L3_TM_CALIB_DIG15 = 0;
+++	unsigned int L3_TM_CALIB_DIG14 = 0;
+++	int i = 0;
+++
+++	rdata = Xil_In32(0xFD40289C);
+++	rdata = rdata & ~0x03;
+++	rdata = rdata | 0x1;
+++	Xil_Out32(0xFD40289C, rdata);
+++	int count = 0;
+++	do {
+++		if (count == 1100000)
+++			break;
+++		rdata = Xil_In32(0xFD402B1C);
+++		count++;
+++	} while ((rdata & 0x0000000E) != 0x0000000E);
+++
+++	for (i = 0; i < 23; i++) {
+++		match_pmos_code[i] = 0;
+++		match_nmos_code[i] = 0;
+++	}
+++	for (i = 0; i < 7; i++) {
+++		match_ical_code[i] = 0;
+++		match_rcal_code[i] = 0;
+++	}
+++
+++	do {
+++		Xil_Out32(0xFD410010, 0x00000000);
+++		Xil_Out32(0xFD410014, 0x00000000);
+++
+++		Xil_Out32(0xFD410010, 0x00000001);
+++		Xil_Out32(0xFD410014, 0x00000000);
+++
+++		maskstatus = mask_poll(0xFD40EF14, 0x2);
+++		if (maskstatus == 0) {
+++			xil_printf("#SERDES initialization timed out\n\r");
+++			return maskstatus;
+++		}
+++
+++		p_code = mask_read(0xFD40EF18, 0xFFFFFFFF);
+++		n_code = mask_read(0xFD40EF1C, 0xFFFFFFFF);
+++		;
+++		i_code = mask_read(0xFD40EF24, 0xFFFFFFFF);
+++		r_code = mask_read(0xFD40EF28, 0xFFFFFFFF);
+++		;
+++
+++		if (p_code >= 0x26 && p_code <= 0x3C)
+++			match_pmos_code[p_code - 0x26] += 1;
+++
+++		if (n_code >= 0x26 && n_code <= 0x3C)
+++			match_nmos_code[n_code - 0x26] += 1;
+++
+++		if (i_code >= 0xC && i_code <= 0x12)
+++			match_ical_code[i_code - 0xC] += 1;
+++
+++		if (r_code >= 0x6 && r_code <= 0xC)
+++			match_rcal_code[r_code - 0x6] += 1;
+++
+++	} while (repeat_count++ < 10);
+++
+++	for (i = 0; i < 23; i++) {
+++		if (match_pmos_code[i] >= match_pmos_code[0]) {
+++			match_pmos_code[0] = match_pmos_code[i];
+++			p_code = 0x26 + i;
+++		}
+++		if (match_nmos_code[i] >= match_nmos_code[0]) {
+++			match_nmos_code[0] = match_nmos_code[i];
+++			n_code = 0x26 + i;
+++		}
+++	}
+++
+++	for (i = 0; i < 7; i++) {
+++		if (match_ical_code[i] >= match_ical_code[0]) {
+++			match_ical_code[0] = match_ical_code[i];
+++			i_code = 0xC + i;
+++		}
+++		if (match_rcal_code[i] >= match_rcal_code[0]) {
+++			match_rcal_code[0] = match_rcal_code[i];
+++			r_code = 0x6 + i;
+++		}
+++	}
+++
+++	L3_TM_CALIB_DIG20 = mask_read(0xFD40EC50, 0xFFFFFFF0);
+++	L3_TM_CALIB_DIG20 = L3_TM_CALIB_DIG20 | 0x8 | ((p_code >> 2) & 0x7);
+++
+++	L3_TM_CALIB_DIG19 = mask_read(0xFD40EC4C, 0xFFFFFF18);
+++	L3_TM_CALIB_DIG19 = L3_TM_CALIB_DIG19 | ((p_code & 0x3) << 6)
+++	    | 0x20 | 0x4 | ((n_code >> 3) & 0x3);
+++
+++	L3_TM_CALIB_DIG18 = mask_read(0xFD40EC48, 0xFFFFFF0F);
+++	L3_TM_CALIB_DIG18 = L3_TM_CALIB_DIG18 | ((n_code & 0x7) << 5) | 0x10;
+++
+++	L3_TM_CALIB_DIG16 = mask_read(0xFD40EC40, 0xFFFFFFF8);
+++	L3_TM_CALIB_DIG16 = L3_TM_CALIB_DIG16 | ((r_code >> 1) & 0x7);
+++
+++	L3_TM_CALIB_DIG15 = mask_read(0xFD40EC3C, 0xFFFFFF30);
+++	L3_TM_CALIB_DIG15 = L3_TM_CALIB_DIG15 | ((r_code & 0x1) << 7)
+++	    | 0x40 | 0x8 | ((i_code >> 1) & 0x7);
+++
+++	L3_TM_CALIB_DIG14 = mask_read(0xFD40EC38, 0xFFFFFF3F);
+++	L3_TM_CALIB_DIG14 = L3_TM_CALIB_DIG14 | ((i_code & 0x1) << 7) | 0x40;
+++
+++	Xil_Out32(0xFD40EC50, L3_TM_CALIB_DIG20);
+++	Xil_Out32(0xFD40EC4C, L3_TM_CALIB_DIG19);
+++	Xil_Out32(0xFD40EC48, L3_TM_CALIB_DIG18);
+++	Xil_Out32(0xFD40EC40, L3_TM_CALIB_DIG16);
+++	Xil_Out32(0xFD40EC3C, L3_TM_CALIB_DIG15);
+++	Xil_Out32(0xFD40EC38, L3_TM_CALIB_DIG14);
+++	return maskstatus;
+++}
+++
+++static int init_serdes(void)
+++{
+++	int status = 1;
+++
+++	status &= psu_resetin_init_data();
+++
+++	status &= serdes_fixcal_code();
+++	status &= serdes_enb_coarse_saturation();
+++
+++	status &= psu_serdes_init_data();
+++	status &= psu_resetout_init_data();
+++
+++	return status;
+++}
+++
+++static void init_peripheral(void)
+++{
+++	psu_mask_write(0xFD5F0018, 0x8000001FU, 0x8000001FU);
+++}
+++
+++int psu_init(void)
+++{
+++	int status = 1;
+++
+++	status &= psu_mio_init_data();
+++	status &= psu_peripherals_pre_init_data();
+++	status &= psu_pll_init_data();
+++	status &= psu_clock_init_data();
+++	status &= psu_ddr_init_data();
+++	status &= psu_ddr_phybringup_data();
+++	status &= psu_peripherals_init_data();
+++	status &= init_serdes();
+++	init_peripheral();
+++
+++	status &= psu_afi_config();
+++	psu_ddr_qos_init_data();
+++
+++	if (status == 0)
+++		return 1;
+++	return 0;
+++}
++diff --git a/configs/ni_x411_rev1_defconfig b/configs/ni_x411_rev1_defconfig
++new file mode 100644
++index 0000000000..133ec1780f
++--- /dev/null
+++++ b/configs/ni_x411_rev1_defconfig
++@@ -0,0 +1,148 @@
+++CONFIG_ARM=y
+++CONFIG_SYS_VENDOR="ni"
+++CONFIG_SYS_CONFIG_NAME="ni-x411-rev1"
+++CONFIG_ARCH_ZYNQMP=y
+++CONFIG_SYS_TEXT_BASE=0x8000000
+++CONFIG_SYS_MALLOC_F_LEN=0x8000
+++CONFIG_ENV_SIZE=0x20000
+++CONFIG_ENV_OFFSET=0x800000
+++CONFIG_ENV_OFFSET_REDUND=0x1000000
+++CONFIG_SPL=y
+++CONFIG_DEBUG_UART_BASE=0xff000000
+++CONFIG_DEBUG_UART_CLOCK=100000000
+++CONFIG_PMUFW_INIT_FILE="board/ni/zynqmp/x411-rev1/pmu_fw.bin"
+++CONFIG_ZYNQMP_SPL_PM_CFG_OBJ_SRC_FILE="board/ni/zynqmp/x411-rev1/pm_cfg_obj.c"
+++CONFIG_ZYNQMP_SPL_PM_CFG_OBJ_FILE="board/ni/zynqmp/x411-rev1/pm_cfg_obj.o"
+++CONFIG_BOOT_INIT_FILE="board/ni/zynqmp/x410_boot_init.txt"
+++CONFIG_ZYNQMP_USB=y
+++CONFIG_DEBUG_UART=y
+++CONFIG_SPL_TEXT_BASE=0xfffc0000
+++CONFIG_DISTRO_DEFAULTS=y
+++CONFIG_BUILD_TARGET="u-boot.itb"
+++CONFIG_FIT=y
+++CONFIG_FIT_VERBOSE=y
+++CONFIG_SPL_LOAD_FIT=y
+++CONFIG_SPL_FIT_SOURCE="board/ni/zynqmp/x411-rev1/fit.its"
+++CONFIG_SD_BOOT=y
+++CONFIG_OF_BOARD_SETUP=y
+++CONFIG_BOOTDELAY=5
+++CONFIG_LOGLEVEL=6
+++CONFIG_LOG=y
+++# CONFIG_DISPLAY_CPUINFO is not set
+++CONFIG_SPL_PAYLOAD="u-boot.itb"
+++CONFIG_SPL_RAM_SUPPORT=y
+++CONFIG_SPL_RAM_DEVICE=y
+++CONFIG_SPL_ATF=y
+++CONFIG_SPL_ATF_NO_PLATFORM_PARAM=y
+++CONFIG_SYS_PROMPT="ZynqMP> "
+++CONFIG_AUTOBOOT_KEYED=y
+++CONFIG_AUTOBOOT_PROMPT="Autoboot in %d seconds\nEnter 'noautoboot' to enter prompt without timeout\n"
+++CONFIG_AUTOBOOT_STOP_STR="noautoboot"
+++CONFIG_CMD_MD5SUM=y
+++CONFIG_CMD_MEMTEST=y
+++CONFIG_CMD_CLK=y
+++CONFIG_CMD_DFU=y
+++# CONFIG_CMD_FLASH is not set
+++CONFIG_CMD_FPGA_LOADBP=y
+++CONFIG_CMD_FPGA_LOADP=y
+++CONFIG_CMD_FPGA_LOAD_SECURE=y
+++CONFIG_CMD_GPIO=y
+++CONFIG_CMD_I2C=y
+++CONFIG_CMD_MMC=y
+++CONFIG_CMD_POWEROFF=y
+++CONFIG_CMD_SF=y
+++CONFIG_CMD_USB=y
+++CONFIG_CMD_USB_MASS_STORAGE=y
+++CONFIG_CMD_TFTPPUT=y
+++CONFIG_CMD_TIME=y
+++CONFIG_CMD_TIMER=y
+++CONFIG_CMD_EXT4_WRITE=y
+++CONFIG_SPL_OF_CONTROL=y
+++CONFIG_DEFAULT_DEVICE_TREE="ni_x411-rev1"
+++CONFIG_ENV_IS_IN_MMC=y
+++CONFIG_NET_RANDOM_ETHADDR=y
+++CONFIG_SPL_DM=y
+++CONFIG_SPL_DM_SEQ_ALIAS=y
+++# CONFIG_BLOCK_CACHE is not set
+++CONFIG_BOOTCOUNT_LIMIT=y
+++CONFIG_BOOTCOUNT_ENV=y
+++CONFIG_CLK_ZYNQMP=y
+++CONFIG_DFU_RAM=y
+++CONFIG_FPGA_XILINX=y
+++CONFIG_FPGA_ZYNQMPPL=y
+++CONFIG_DM_GPIO=y
+++CONFIG_DM_I2C=y
+++CONFIG_I2C_CROS_EC_TUNNEL=y
+++CONFIG_DM_I2C_GPIO=y
+++CONFIG_SYS_I2C_CADENCE=y
+++CONFIG_I2C_MUX=y
+++CONFIG_I2C_MUX_PCA954x=y
+++CONFIG_LED=y
+++CONFIG_LED_GPIO=y
+++CONFIG_MISC=y
+++CONFIG_CROS_EC=y
+++CONFIG_CROS_EC_I2C=y
+++CONFIG_I2C_EEPROM=y
+++CONFIG_ZYNQ_GEM_I2C_MAC_OFFSET=0x20
+++CONFIG_SYS_I2C_EEPROM_ADDR=0x0
+++CONFIG_SYS_I2C_EEPROM_ADDR_OVERFLOW=0x0
+++CONFIG_MMC_IO_VOLTAGE=y
+++CONFIG_SPL_MMC_IO_VOLTAGE=y
+++CONFIG_MMC_UHS_SUPPORT=y
+++CONFIG_SPL_MMC_UHS_SUPPORT=y
+++CONFIG_MMC_HS200_SUPPORT=y
+++CONFIG_SPL_MMC_HS200_SUPPORT=y
+++CONFIG_MMC_SDHCI=y
+++CONFIG_MMC_SDHCI_ZYNQ=y
+++CONFIG_SPI_FLASH=y
+++CONFIG_SPI_FLASH_BAR=y
+++CONFIG_SF_DUAL_FLASH=y
+++CONFIG_SPI_FLASH_ISSI=y
+++CONFIG_SPI_FLASH_MACRONIX=y
+++CONFIG_SPI_FLASH_SPANSION=y
+++CONFIG_SPI_FLASH_STMICRO=y
+++CONFIG_SPI_FLASH_WINBOND=y
+++# CONFIG_SPI_FLASH_USE_4K_SECTORS is not set
+++CONFIG_PHY_MARVELL=y
+++CONFIG_PHY_MICREL=y
+++CONFIG_PHY_MICREL_KSZ90X1=y
+++CONFIG_PHY_NATSEMI=y
+++CONFIG_PHY_REALTEK=y
+++CONFIG_PHY_TI=y
+++CONFIG_PHY_VITESSE=y
+++CONFIG_PHY_FIXED=y
+++CONFIG_MII=y
+++CONFIG_ZYNQ_GEM=y
+++CONFIG_PHY=y
+++CONFIG_DEBUG_UART_ZYNQ=y
+++CONFIG_DEBUG_UART_ANNOUNCE=y
+++CONFIG_ZYNQ_SERIAL=y
+++CONFIG_SPI=y
+++CONFIG_ZYNQMP_GQSPI=y
+++CONFIG_USB=y
+++CONFIG_USB_XHCI_HCD=y
+++CONFIG_USB_XHCI_DWC3=y
+++CONFIG_USB_XHCI_DWC3_OF_SIMPLE=y
+++CONFIG_USB_XHCI_ZYNQMP=y
+++CONFIG_USB_DWC3=y
+++CONFIG_USB_DWC3_GADGET=y
+++CONFIG_USB_DWC3_GENERIC=y
+++CONFIG_USB_ULPI_VIEWPORT=y
+++CONFIG_USB_ULPI=y
+++CONFIG_USB_GADGET=y
+++CONFIG_USB_GADGET_MANUFACTURER="National Instruments"
+++CONFIG_USB_GADGET_VENDOR_NUM=0x3923
+++CONFIG_USB_GADGET_PRODUCT_NUM=0x7A7D
+++CONFIG_USB_GADGET_DOWNLOAD=y
+++CONFIG_WDT=y
+++CONFIG_WDT_CDNS=y
+++CONFIG_OF_LIBFDT_OVERLAY=y
+++CONFIG_EFI_LOADER_BOUNCE_BUFFER=y
+++CONFIG_XILINX_GPIO=y
+++CONFIG_ZYNQ_SPI=y
+++CONFIG_SCSI=y
+++CONFIG_SCSI_AHCI=y
+++CONFIG_DM_SCSI=y
+++CONFIG_SATA_CEVA=y
+++CONFIG_PHY_TI_DP83867=y
+++CONFIG_PHY_XILINX_GMII2RGMII=y
++diff --git a/include/configs/ni-x411-rev1.h b/include/configs/ni-x411-rev1.h
++new file mode 100644
++index 0000000000..62bd96f357
++--- /dev/null
+++++ b/include/configs/ni-x411-rev1.h
++@@ -0,0 +1,18 @@
+++/* SPDX-License-Identifier: GPL-2.0+ */
+++/*
+++ * Configuration for Ettus X410
+++ *
+++ * (C) Copyright 2019 National Instruments
+++ * Michael Auchter <michael.auchter@ni.com>
+++ * Joerg Hofrichter <joerg.hofrichter@ni.com>
+++ */
+++
+++#ifndef __CONFIG_ETTUS_X411_REV1_H
+++#define __CONFIG_ETTUS_X411_REV1_H
+++
+++#define EXTRA_ENV_MACHINE_DEFAULTS \
+++  "variant=x410-rev5\0" 
+++
+++#include "ni-x411.h"
+++
+++#endif /* __CONFIG_ETTUS_X411_REV1_H */
++diff --git a/include/configs/ni-x411.h b/include/configs/ni-x411.h
++new file mode 100644
++index 0000000000..5b3151f6fa
++--- /dev/null
+++++ b/include/configs/ni-x411.h
++@@ -0,0 +1,66 @@
+++/* SPDX-License-Identifier: GPL-2.0+ */
+++/*
+++ * Configuration for Ettus X410
+++ *
+++ * (C) Copyright 2019 National Instruments
+++ * Michael Auchter <michael.auchter@ni.com>
+++ * Joerg Hofrichter <joerg.hofrichter@ni.com>
+++ */
+++
+++#ifndef __CONFIG_ETTUS_X411_H
+++#define __CONFIG_ETTUS_X411_H
+++
+++#ifndef EXTRA_ENV_MACHINE_DEFAULTS
+++#error undefined
+++#endif
+++
+++#define CONFIG_EXTRA_ENV_SETTINGS \
+++        "fit_image=boot/fitImage\0" \
+++        "load_addr=0x2000000\0" \
+++        "bootargs=uio_pdrv_genirq.of_id=usrp-uio at24.io_limit=64 rootwait clk_ignore_unused\0" \
+++        "emmcboot=" \
+++          "run mender_setup; " \
+++          "setenv disk_name eMMC && " \
+++          "setenv uboot_root ${mender_uboot_root} && " \
+++          "setenv kernel_root ${mender_kernel_root} && " \
+++          "run disk_bootcmd\0" \
+++        "sdboot=" \
+++          "run mender_setup; " \
+++          "setenv disk_name SD && " \
+++          "setenv uboot_root ${mender_uboot_root} && " \
+++          "setenv kernel_root ${mender_kernel_root} && " \
+++          "run disk_bootcmd\0" \
+++        "disk_bootcmd="\
+++          "echo Copying FIT from ${disk_name} to RAM... && " \
+++          "setenv bootargs root=${kernel_root} ${bootargs} && " \
+++          "load ${uboot_root} $load_addr ${fit_image} && " \
+++          "bootm ${load_addr}#conf@ni_${variant}.dtb${overlays}\0" \
+++        "netargs=printenv serverip && printenv tftproot && printenv nfsroot" \
+++          " && setenv bootargs root=/dev/nfs nfsroot=${serverip}:${nfsroot},v3,tcp" \
+++          " ip=dhcp ${bootargs}\0" \
+++        "netboot=run netargs && " \
+++          "echo Loading FIT to RAM via DHCP/TFTP && " \
+++          "dhcp ${load_addr} ${tftproot}/${fit_image} && "\
+++          "bootm ${load_addr}#conf@ni_${variant}.dtb${overlays}\0" \
+++        "distro_bootcmd=run $modeboot\0" \
+++        EXTRA_ENV_MACHINE_DEFAULTS
+++
+++#include <configs/xilinx_zynqmp.h>
+++
+++#define CONFIG_TFTP_PORT
+++
+++#define CONFIG_ENV_OFFSET_REDUND 0x1000000
+++#define CONFIG_SYS_MMC_ENV_PART 0
+++
+++#ifdef CONFIG_SPL_ZYNQMP_TWO_SDHCI
+++#define CONFIG_SYS_MMC_ENV_DEV 1
+++#else
+++#define CONFIG_SYS_MMC_ENV_DEV 0
+++#endif
+++
+++#define CONFIG_SYS_REDUNDAND_ENVIRONMENT
+++
+++#undef CONFIG_SYS_BOOTM_LEN
+++#define CONFIG_SYS_BOOTM_LEN  (256 << 20)
+++
+++#endif /* __CONFIG_ETTUS_X411_H */
++-- 
++2.25.1
++
+diff --git a/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend b/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend
+index 7c47289..d31587f 100644
+--- a/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend
++++ b/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend
+@@ -14,6 +14,7 @@ SRC_URI_prepend_ni-titanium += " \
+                   file://0005-zynqmp-added-CONFIG_ZYNQMP_SPL_PM_CFG_OBJ_SRC_FILE.patch \
+                   file://0006-board-ni-add-support-for-X410.patch \
+                   file://0007-Add-missing-header-which-fails-on-recent-GCC.patch \
++                  file://0001-x411-add-support-for-x411-a-ZCU111-based-USRP.patch \
+                   "
+ 
+ DEPENDS_append_ni-titanium += "zip-native"
+diff --git a/meta-titanium/recipes-kernel/linux/files/0015-x411-support-add-device-tree-changes-to-zynqmp-.dts-.patch b/meta-titanium/recipes-kernel/linux/files/0015-x411-support-add-device-tree-changes-to-zynqmp-.dts-.patch
+new file mode 100644
+index 0000000..e58e8f4
+--- /dev/null
++++ b/meta-titanium/recipes-kernel/linux/files/0015-x411-support-add-device-tree-changes-to-zynqmp-.dts-.patch
+@@ -0,0 +1,1824 @@
++From 0c5eee824b5dc3a898397d643d7ce83d3cafc246 Mon Sep 17 00:00:00 2001
++From: Piotr Krysik <ptrkrysik@gmail.com>
++Date: Sat, 16 Apr 2022 10:15:14 +0200
++Subject: [PATCH] x411 support: add device tree - changes to zynqmp*.dts*
++ should be probably brought from Xilinx patches
++
++---
++ arch/arm64/boot/dts/ni/Makefile               |   1 +
++ arch/arm64/boot/dts/ni/x411-rev1.dts          | 300 +++++++++++
++ .../arm64/boot/dts/xilinx/zynqmp-clk-ccf.dtsi | 104 +++-
++ .../boot/dts/xilinx/zynqmp-zcu111-revA.dts    | 373 +++++++++++++-
++ arch/arm64/boot/dts/xilinx/zynqmp.dtsi        | 485 ++++++++++++++++--
++ 5 files changed, 1223 insertions(+), 40 deletions(-)
++ create mode 100644 arch/arm64/boot/dts/ni/x411-rev1.dts
++
++diff --git a/arch/arm64/boot/dts/ni/Makefile b/arch/arm64/boot/dts/ni/Makefile
++index 0a14119bf98c..273154e2ab19 100644
++--- a/arch/arm64/boot/dts/ni/Makefile
+++++ b/arch/arm64/boot/dts/ni/Makefile
++@@ -5,6 +5,7 @@ dtb-$(CONFIG_ARCH_ZYNQMP) += x410-rev4.dtb
++ dtb-$(CONFIG_ARCH_ZYNQMP) += x410-rev5.dtb
++ dtb-$(CONFIG_ARCH_ZYNQMP) += x410-rev6.dtb
++ dtb-$(CONFIG_ARCH_ZYNQMP) += x410-rev7.dtb
+++dtb-$(CONFIG_ARCH_ZYNQMP) += x411-rev1.dtb
++ dtb-$(CONFIG_ARCH_ZYNQMP) += x4xx-db0-db-flash.dtbo
++ dtb-$(CONFIG_ARCH_ZYNQMP) += x4xx-db1-db-flash.dtbo
++ 
++diff --git a/arch/arm64/boot/dts/ni/x411-rev1.dts b/arch/arm64/boot/dts/ni/x411-rev1.dts
++new file mode 100644
++index 000000000000..3470cd93e591
++--- /dev/null
+++++ b/arch/arm64/boot/dts/ni/x411-rev1.dts
++@@ -0,0 +1,300 @@
+++// SPDX-License-Identifier: GPL-2.0+
+++/*
+++ * dts file for PK X411
+++ *
+++ * (C) Piotr Krysik <ptrkrysik@gmail.com>
+++ */
+++
+++/dts-v1/;
+++
+++#include "../xilinx/zynqmp-zcu111-revA.dts"
+++
+++/ {
+++	model = "PK USRP X411 (Rev. A)";
+++	compatible = "ettus,x410", "xlnx,zynqmp";
+++
+++	chosen {
+++		bootargs = "earlycon clk_ignore_unused";
+++		stdout-path = "serial0:115200n8";
+++	};
+++
+++	nvmem_tlv {
+++		compatible = "ni,tlv-nvmem";
+++		#address-cells = <1>;
+++		#size-cells = <1>;
+++
+++		nvmem-cells = <&mb_tlv>;
+++		nvmem-cell-names = "tlv";
+++
+++		eth0_addr: eth0_addr {
+++			reg = <0xa0 0x6>;
+++		};
+++
+++		eth1_addr: eth1_addr {
+++			reg = <0xa1 0x6>;
+++		};
+++
+++		eth2_addr: eth2_addr {
+++			reg = <0xa2 0x6>;
+++		};
+++
+++		eth3_addr: eth3_addr {
+++			reg = <0xa3 0x6>;
+++		};
+++
+++		eth4_addr: eth4_addr {
+++			reg = <0xa4 0x6>;
+++		};
+++
+++		eth5_addr: eth5_addr {
+++			reg = <0xa5 0x6>;
+++		};
+++
+++		eth6_addr: eth6_addr {
+++			reg = <0xa6 0x6>;
+++		};
+++
+++		eth7_addr: eth7_addr {
+++			reg = <0xa7 0x6>;
+++		};
+++
+++		eth8_addr: eth8_addr {
+++			reg = <0xa8 0x6>;
+++		};
+++
+++		eth9_addr: eth9_addr {
+++			reg = <0xa9 0x6>;
+++		};
+++
+++		eth10_addr: eth10_addr {
+++			reg = <0xaa 0x6>;
+++		};
+++	};
+++
+++	zynqmp_ipi {
+++		compatible = "xlnx,zynqmp-ipi-mailbox";
+++		interrupt-parent = <&gic>;
+++		interrupts = <0 29 4>;
+++		xlnx,ipi-id = <0>;
+++		#address-cells = <2>;
+++		#size-cells = <2>;
+++		ranges;
+++
+++		/* APU<->RPU0 IPI mailbox controller */
+++		ipi_mailbox_rpu0: mailbox@ff990400 {
+++			reg = <0x0 0xff990400 0x0 0x20>,
+++			      <0x0 0xff990420 0x0 0x20>,
+++			      <0x0 0xff990080 0x0 0x20>,
+++			      <0x0 0xff9900a0 0x0 0x20>;
+++			reg-names = "local_request_region",
+++				    "local_response_region",
+++				    "remote_request_region",
+++				    "remote_response_region";
+++			#mbox-cells = <1>;
+++			xlnx,ipi-id = <1>;
+++		};
+++		/* APU<->RPU1 IPI mailbox controller */
+++		ipi_mailbox_rpu1: mailbox@ff990440 {
+++			reg = <0x0 0xff990440 0x0 0x20>,
+++			      <0x0 0xff990460 0x0 0x20>,
+++			      <0x0 0xff990280 0x0 0x20>,
+++			      <0x0 0xff9902a0 0x0 0x20>;
+++			reg-names = "local_request_region",
+++				    "local_response_region",
+++				    "remote_request_region",
+++				    "remote_response_region";
+++			#mbox-cells = <1>;
+++			xlnx,ipi-id = <2>;
+++		};
+++	};
+++
+++	reserved-memory {
+++		#address-cells = <2>;
+++		#size-cells = <2>;
+++		ranges;
+++		/* R5 0 firmware memory in DDR */
+++		rproc_0_fw_reserved: rproc@30000000 {
+++			no-map;
+++			reg = <0x0 0x30000000 0x0 0x00100000>;
+++		};
+++		/* DMA shared memory between APU, RPU, and FPGA */
+++		rproc_0_dma_reserved: rproc@30100000 {
+++			compatible = "shared-dma-pool";
+++			no-map;
+++			reg = <0x0 0x30100000 0x0 0x00100000>;
+++		};
+++
+++		/* R5 1 firmware memory in DDR */
+++		rproc_1_fw_reserved: rproc@30200000 {
+++			no-map;
+++			reg = <0x0 0x30200000 0x0 0x00100000>;
+++		};
+++		/* DMA shared memory between APU, RPU, and FPGA */
+++		rproc_1_dma_reserved: rproc@30300000 {
+++			compatible = "shared-dma-pool";
+++			no-map;
+++			reg = <0x0 0x30300000 0x0 0x00100000>;
+++		};
+++	};
+++
+++	tcm_0_a: tcm_0a@FFE00000 {
+++		reg = <0x0 0xFFE00000 0x0 0x10000>;
+++		pnode-id = <0xf>;
+++		compatible = "xlnx,tcm";
+++	};
+++	tcm_0_b: tcm_0b@FFE20000 {
+++		reg = <0x0 0xFFE20000 0x0 0x10000>;
+++		pnode-id = <0x10>;
+++		compatible = "xlnx,tcm";
+++	};
+++	tcm_1_a: tcm_1a@FFE90000 {
+++		reg = <0x0 0xFFE90000 0x0 0x10000>;
+++		pnode-id = <0x11>;
+++		compatible = "xlnx,tcm";
+++	};
+++	tcm_1_b: tcm_1b@FFEB0000 {
+++		reg = <0x0 0xFFEB0000 0x0 0x10000>;
+++		pnode-id = <0x12>;
+++		compatible = "xlnx,tcm";
+++	};
+++
+++	zynqmp-r5-remoteproc@0 {
+++		compatible = "xlnx,zynqmp-r5-remoteproc";
+++		#address-cells = <2>;
+++		#size-cells = <2>;
+++		ranges;
+++		r5_0: r5@0 {
+++			#address-cells = <2>;
+++			#size-cells = <2>;
+++			ranges;
+++			memory-regions = <&rproc_0_fw_reserved>,
+++					 <&rproc_0_dma_reserved>;
+++			meta-memory-regions = <&tcm_0_a>, <&tcm_0_b>;
+++			pnode-id = <0x7>;
+++			mboxes = <&ipi_mailbox_rpu0 0>,
+++				 <&ipi_mailbox_rpu0 1>;
+++			mbox-names = "tx", "rx";
+++		};
+++
+++		r5_1: r5@1 {
+++			#address-cells = <2>;
+++			#size-cells = <2>;
+++			ranges;
+++			memory-regions = <&rproc_1_fw_reserved>,
+++					 <&rproc_1_dma_reserved>;
+++			meta-memory-regions = <&tcm_1_a>, <&tcm_1_b>;
+++			pnode-id = <0x8>;
+++			mboxes = <&ipi_mailbox_rpu1 0>,
+++				 <&ipi_mailbox_rpu1 1>;
+++			mbox-names = "tx", "rx";
+++		};
+++	};
+++};
+++
+++&i2c1 {
+++	i2c-mux@74 { /* u26 */
+++		i2c@0 {
+++			mb_eeprom: eeprom@54 { /* u88 */
+++				compatible = "atmel,24c08";
+++				reg = <0x54>;
+++				#address-cells = <1>;
+++				#size-cells = <1>;
+++
+++				mb_tlv: mb_tlv {
+++					reg = <0x0 0x100>;
+++				};
+++			};
+++			/* These db EEPROMs don't exist on ZCU111 but adding them here
+++			let MPM discover empty DB slots, in which case it will instantiate ThinBX'es there */
+++			db0_eeprom: eeprom@55 {
+++				status = "disabled";
+++				compatible = "atmel,24c08";
+++				reg = <0x55>;
+++				#address-cells = <1>;
+++				#size-cells = <1>;
+++			};
+++			db1_eeprom: eeprom@56 {
+++				status = "disabled";
+++				compatible = "atmel,24c08";
+++				reg = <0x56>;
+++				#address-cells = <1>;
+++				#size-cells = <1>;
+++			};
+++
+++		};
+++
+++		i2c@5 {
+++			#address-cells = <1>;
+++			#size-cells = <0>;
+++			reg = <5>;
+++			sc18is603@2f { /* sc18is602 - u93 */
+++				/* Part name is sc18is602 - using sc18is603 to match ZCU111 system-user.dtsi */
+++				compatible = "nxp,sc18is602b";
+++				reg = <0x2f>;
+++				#address-cells = <0x1>;
+++				#size-cells = <0x0>;
+++				lmxC: spidev@0 {
+++					compatible = "rohm,dh2228fv";
+++					/* compatible = "ti,lmx2594"; */
+++					reg = <0x0>;
+++					spi-max-frequency = <400000>;
+++					num_bytes = <4>;
+++				};
+++
+++				lmk: spidev@1 {
+++					compatible = "rohm,dh2228fv";
+++					reg = <0x1>;
+++					spi-max-frequency = <400000>;
+++					num_bytes = <4>;
+++				};
+++
+++				lmxB: spidev@2 {
+++					compatible = "rohm,dh2228fv";
+++					/* compatible = "ti,lmx2594"; */
+++					reg = <0x2>;
+++					spi-max-frequency = <400000>;
+++					num_bytes = <4>;
+++				};
+++
+++				lmxA: spidev@3 {
+++					compatible = "rohm,dh2228fv";
+++					/* compatible = "ti,lmx2594"; */
+++					reg = <0x3>;
+++					spi-max-frequency = <400000>;
+++					num_bytes = <4>;
+++				};
+++			};
+++		};
+++	};
+++
+++	i2c-mux@75 {
+++		qsfp0_i2c: i2c@7 {
+++			#address-cells = <1>;
+++			#size-cells = <0>;
+++			reg = <7>;
+++			// SFP0
+++		};
+++
+++		// this is hack to make x4xx.py work TODO: check if it works, consider changing to something connected where actual QSFP1 might be in the future
+++		qsfp1_i2c: i2c@6 {
+++			#address-cells = <1>;
+++			#size-cells = <0>;
+++			reg = <6>;
+++			// SFP1
+++		};
+++	};
+++};
+++
+++&gem3 {
+++	status = "okay";
+++	phy-handle = <&phy0>;
+++
+++	phy-mode = "rgmii-id";
+++	nvmem-cells = <&eth0_addr>;
+++	nvmem-cell-names = "mac-address";
+++
+++	phy0: ethernet-phy@c {
+++		reg = <0xc>;
+++		#phy-cells = <1>;
+++	};
+++};
++diff --git a/arch/arm64/boot/dts/xilinx/zynqmp-clk-ccf.dtsi b/arch/arm64/boot/dts/xilinx/zynqmp-clk-ccf.dtsi
++index c94c3bb67edc..a8b025899460 100644
++--- a/arch/arm64/boot/dts/xilinx/zynqmp-clk-ccf.dtsi
+++++ b/arch/arm64/boot/dts/xilinx/zynqmp-clk-ccf.dtsi
++@@ -2,42 +2,90 @@
++ /*
++  * Clock specification for Xilinx ZynqMP
++  *
++- * (C) Copyright 2017 - 2019, Xilinx, Inc.
+++ * (C) Copyright 2017 - 2021, Xilinx, Inc.
++  *
++  * Michal Simek <michal.simek@xilinx.com>
++  */
++ 
++ #include <dt-bindings/clock/xlnx-zynqmp-clk.h>
++ / {
+++	fclk0: fclk0 {
+++		status = "okay";
+++		compatible = "xlnx,fclk";
+++		clocks = <&zynqmp_clk PL0_REF>;
+++	};
+++
+++	fclk1: fclk1 {
+++		status = "okay";
+++		compatible = "xlnx,fclk";
+++		clocks = <&zynqmp_clk PL1_REF>;
+++	};
+++
+++	fclk2: fclk2 {
+++		status = "okay";
+++		compatible = "xlnx,fclk";
+++		clocks = <&zynqmp_clk PL2_REF>;
+++	};
+++
+++	fclk3: fclk3 {
+++		status = "okay";
+++		compatible = "xlnx,fclk";
+++		clocks = <&zynqmp_clk PL3_REF>;
+++	};
+++
++ 	pss_ref_clk: pss_ref_clk {
+++		u-boot,dm-pre-reloc;
++ 		compatible = "fixed-clock";
++ 		#clock-cells = <0>;
++ 		clock-frequency = <33333333>;
++ 	};
++ 
++ 	video_clk: video_clk {
+++		u-boot,dm-pre-reloc;
++ 		compatible = "fixed-clock";
++ 		#clock-cells = <0>;
++ 		clock-frequency = <27000000>;
++ 	};
++ 
++ 	pss_alt_ref_clk: pss_alt_ref_clk {
+++		u-boot,dm-pre-reloc;
++ 		compatible = "fixed-clock";
++ 		#clock-cells = <0>;
++ 		clock-frequency = <0>;
++ 	};
++ 
++ 	gt_crx_ref_clk: gt_crx_ref_clk {
+++		u-boot,dm-pre-reloc;
++ 		compatible = "fixed-clock";
++ 		#clock-cells = <0>;
++ 		clock-frequency = <108000000>;
++ 	};
++ 
++ 	aux_ref_clk: aux_ref_clk {
+++		u-boot,dm-pre-reloc;
++ 		compatible = "fixed-clock";
++ 		#clock-cells = <0>;
++ 		clock-frequency = <27000000>;
++ 	};
+++
+++	dp_aclk: dp_aclk {
+++		compatible = "fixed-clock";
+++		#clock-cells = <0>;
+++		clock-frequency = <100000000>;
+++		clock-accuracy = <100>;
+++	};
+++};
+++
+++&zynqmp_firmware {
+++	zynqmp_clk: clock-controller {
+++		u-boot,dm-pre-reloc;
+++		#clock-cells = <1>;
+++		compatible = "xlnx,zynqmp-clk";
+++		clocks = <&pss_ref_clk>, <&video_clk>, <&pss_alt_ref_clk>,
+++			 <&aux_ref_clk>, <&gt_crx_ref_clk>;
+++		clock-names = "pss_ref_clk", "video_clk", "pss_alt_ref_clk",
+++			      "aux_ref_clk", "gt_crx_ref_clk";
+++	};
++ };
++ 
++ &can0 {
++@@ -84,6 +132,10 @@ &fpd_dma_chan8 {
++ 	clocks = <&zynqmp_clk GDMA_REF>, <&zynqmp_clk LPD_LSBUS>;
++ };
++ 
+++&gpu {
+++	clocks = <&zynqmp_clk GPU_REF>, <&zynqmp_clk GPU_PP0_REF>, <&zynqmp_clk GPU_PP1_REF>;
+++};
+++
++ &lpd_dma_chan1 {
++ 	clocks = <&zynqmp_clk ADMA_REF>, <&zynqmp_clk LPD_LSBUS>;
++ };
++@@ -116,6 +168,10 @@ &lpd_dma_chan8 {
++ 	clocks = <&zynqmp_clk ADMA_REF>, <&zynqmp_clk LPD_LSBUS>;
++ };
++ 
+++&nand0 {
+++	clocks = <&zynqmp_clk NAND_REF>, <&zynqmp_clk LPD_LSBUS>;
+++};
+++
++ &gem0 {
++ 	clocks = <&zynqmp_clk LPD_LSBUS>, <&zynqmp_clk GEM0_REF>,
++ 		 <&zynqmp_clk GEM0_TX>, <&zynqmp_clk GEM0_RX>,
++@@ -156,10 +212,30 @@ &i2c1 {
++ 	clocks = <&zynqmp_clk I2C1_REF>;
++ };
++ 
+++&perf_monitor_ocm {
+++	clocks = <&zynqmp_clk LPD_LSBUS>;
+++};
+++
+++&perf_monitor_ddr {
+++	clocks = <&zynqmp_clk TOPSW_LSBUS>;
+++};
+++
+++&perf_monitor_cci {
+++	clocks = <&zynqmp_clk TOPSW_LSBUS>;
+++};
+++
+++&perf_monitor_lpd {
+++	clocks = <&zynqmp_clk LPD_LSBUS>;
+++};
+++
++ &pcie {
++ 	clocks = <&zynqmp_clk PCIE_REF>;
++ };
++ 
+++&qspi {
+++	clocks = <&zynqmp_clk QSPI_REF>, <&zynqmp_clk LPD_LSBUS>;
+++};
+++
++ &sata {
++ 	clocks = <&zynqmp_clk SATA_REF>;
++ };
++@@ -215,3 +291,29 @@ &usb1 {
++ &watchdog0 {
++ 	clocks = <&zynqmp_clk WDT>;
++ };
+++
+++&lpd_watchdog {
+++	clocks = <&zynqmp_clk LPD_WDT>;
+++};
+++
+++&xilinx_ams {
+++	clocks = <&zynqmp_clk AMS_REF>;
+++};
+++
+++&zynqmp_dpdma {
+++	clocks = <&zynqmp_clk DPDMA_REF>;
+++};
+++
+++&zynqmp_dpsub {
+++	clocks = <&dp_aclk>,
+++		 <&zynqmp_clk DP_AUDIO_REF>,
+++		 <&zynqmp_clk DP_VIDEO_REF>;
+++};
+++
+++&zynqmp_dp_snd_codec0 {
+++	clocks = <&zynqmp_clk DP_AUDIO_REF>;
+++};
+++
+++&zynqmp_pcap {
+++	clocks = <&zynqmp_clk PCAP>;
+++};
++diff --git a/arch/arm64/boot/dts/xilinx/zynqmp-zcu111-revA.dts b/arch/arm64/boot/dts/xilinx/zynqmp-zcu111-revA.dts
++index 2e92634c77f9..eca9d8e3e906 100644
++--- a/arch/arm64/boot/dts/xilinx/zynqmp-zcu111-revA.dts
+++++ b/arch/arm64/boot/dts/xilinx/zynqmp-zcu111-revA.dts
++@@ -2,7 +2,7 @@
++ /*
++  * dts file for Xilinx ZynqMP ZCU111
++  *
++- * (C) Copyright 2017 - 2019, Xilinx, Inc.
+++ * (C) Copyright 2017 - 2021, Xilinx, Inc.
++  *
++  * Michal Simek <michal.simek@xilinx.com>
++  */
++@@ -13,6 +13,8 @@
++ #include "zynqmp-clk-ccf.dtsi"
++ #include <dt-bindings/input/input.h>
++ #include <dt-bindings/gpio/gpio.h>
+++#include <dt-bindings/pinctrl/pinctrl-zynqmp.h>
+++#include <dt-bindings/phy/phy.h>
++ 
++ / {
++ 	model = "ZynqMP ZCU111 RevA";
++@@ -23,9 +25,12 @@ aliases {
++ 		i2c0 = &i2c0;
++ 		i2c1 = &i2c1;
++ 		mmc0 = &sdhci1;
+++		nvmem0 = &eeprom;
++ 		rtc0 = &rtc;
++ 		serial0 = &uart0;
++ 		serial1 = &dcc;
+++		spi0 = &qspi;
+++		usb0 = &usb0;
++ 	};
++ 
++ 	chosen {
++@@ -116,6 +121,13 @@ ina226-u79 {
++ 		compatible = "iio-hwmon";
++ 		io-channels = <&u79 0>, <&u79 1>, <&u79 2>, <&u79 3>;
++ 	};
+++
+++	/* 48MHz reference crystal */
+++	ref48: ref48M {
+++		compatible = "fixed-clock";
+++		#clock-cells = <0>;
+++		clock-frequency = <48000000>;
+++	};
++ };
++ 
++ &dcc {
++@@ -158,6 +170,8 @@ &gem3 {
++ 	status = "okay";
++ 	phy-handle = <&phy0>;
++ 	phy-mode = "rgmii-id";
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&pinctrl_gem3_default>;
++ 	phy0: ethernet-phy@c {
++ 		reg = <0xc>;
++ 		ti,rx-internal-delay = <0x8>;
++@@ -169,11 +183,22 @@ phy0: ethernet-phy@c {
++ 
++ &gpio {
++ 	status = "okay";
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&pinctrl_gpio_default>;
+++};
+++
+++&gpu {
+++	status = "okay";
++ };
++ 
++ &i2c0 {
++ 	status = "okay";
++ 	clock-frequency = <400000>;
+++	pinctrl-names = "default", "gpio";
+++	pinctrl-0 = <&pinctrl_i2c0_default>;
+++	pinctrl-1 = <&pinctrl_i2c0_gpio>;
+++	scl-gpios = <&gpio 14 GPIO_ACTIVE_HIGH>;
+++	sda-gpios = <&gpio 15 GPIO_ACTIVE_HIGH>;
++ 
++ 	tca6416_u22: gpio@20 {
++ 		compatible = "ti,tca6416";
++@@ -318,13 +343,16 @@ i2c@2 {
++ 			#address-cells = <1>;
++ 			#size-cells = <0>;
++ 			reg = <2>;
++-			irps5401_43: irps54012@43 { /* IRPS5401 - u53 check these */
+++			irps5401_43: irps5401@43 { /* IRPS5401 - u53 check these */
+++				compatible = "infineon,irps5401";
++ 				reg = <0x43>;
++ 			};
++-			irps5401_44: irps54012@44 { /* IRPS5401 - u55 */
+++			irps5401_44: irps5401@44 { /* IRPS5401 - u55 */
+++				compatible = "infineon,irps5401";
++ 				reg = <0x44>;
++ 			};
++-			irps5401_45: irps54012@45 { /* IRPS5401 - u57 */
+++			irps5401_45: irps5401@45 { /* IRPS5401 - u57 */
+++				compatible = "infineon,irps5401";
++ 				reg = <0x45>;
++ 			};
++ 			/* u68 IR38064 +0 */
++@@ -346,6 +374,11 @@ i2c@3 {
++ &i2c1 {
++ 	status = "okay";
++ 	clock-frequency = <400000>;
+++	pinctrl-names = "default", "gpio";
+++	pinctrl-0 = <&pinctrl_i2c1_default>;
+++	pinctrl-1 = <&pinctrl_i2c1_gpio>;
+++	scl-gpios = <&gpio 16 GPIO_ACTIVE_HIGH>;
+++	sda-gpios = <&gpio 17 GPIO_ACTIVE_HIGH>;
++ 
++ 	i2c-mux@74 { /* u26 */
++ 		compatible = "nxp,pca9548";
++@@ -374,9 +407,46 @@ i2c@1 {
++ 			#size-cells = <0>;
++ 			reg = <1>;
++ 			si5341: clock-generator@36 { /* SI5341 - u46 */
+++				compatible = "silabs,si5341";
++ 				reg = <0x36>;
+++				#clock-cells = <2>;
+++				#address-cells = <1>;
+++				#size-cells = <0>;
+++				clocks = <&ref48>;
+++				clock-names = "xtal";
+++				clock-output-names = "si5341";
+++
+++				si5341_0: out@0 {
+++					/* refclk0 for PS-GT, used for DP */
+++					reg = <0>;
+++					always-on;
+++				};
+++				si5341_2: out@2 {
+++					/* refclk2 for PS-GT, used for USB3 */
+++					reg = <2>;
+++					always-on;
+++				};
+++				si5341_3: out@3 {
+++					/* refclk3 for PS-GT, used for SATA */
+++					reg = <3>;
+++					always-on;
+++				};
+++				si5341_5: out@5 {
+++					/* refclk5 PL CLK100 */
+++					reg = <5>;
+++					always-on;
+++				};
+++				si5341_6: out@6 {
+++					/* refclk6 PL CLK125 */
+++					reg = <6>;
+++					always-on;
+++				};
+++				si5341_9: out@9 {
+++					/* refclk9 used for PS_REF_CLK 33.3 MHz */
+++					reg = <9>;
+++					always-on;
+++				};
++ 			};
++-
++ 		};
++ 		i2c@2 {
++ 			#address-cells = <1>;
++@@ -410,9 +480,7 @@ i2c@4 {
++ 			#address-cells = <1>;
++ 			#size-cells = <0>;
++ 			reg = <4>;
++-			si5328: clock-generator@69 { /* SI5328 - u48 */
++-				reg = <0x69>;
++-			};
+++			/* SI5382 - u48 */
++ 		};
++ 		i2c@5 {
++ 			#address-cells = <1>;
++@@ -497,6 +565,247 @@ i2c@7 {
++ 	};
++ };
++ 
+++&pinctrl0 {
+++	status = "okay";
+++	pinctrl_i2c0_default: i2c0-default {
+++		mux {
+++			groups = "i2c0_3_grp";
+++			function = "i2c0";
+++		};
+++
+++		conf {
+++			groups = "i2c0_3_grp";
+++			bias-pull-up;
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++	};
+++
+++	pinctrl_i2c0_gpio: i2c0-gpio {
+++		mux {
+++			groups = "gpio0_14_grp", "gpio0_15_grp";
+++			function = "gpio0";
+++		};
+++
+++		conf {
+++			groups = "gpio0_14_grp", "gpio0_15_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++	};
+++
+++	pinctrl_i2c1_default: i2c1-default {
+++		mux {
+++			groups = "i2c1_4_grp";
+++			function = "i2c1";
+++		};
+++
+++		conf {
+++			groups = "i2c1_4_grp";
+++			bias-pull-up;
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++	};
+++
+++	pinctrl_i2c1_gpio: i2c1-gpio {
+++		mux {
+++			groups = "gpio0_16_grp", "gpio0_17_grp";
+++			function = "gpio0";
+++		};
+++
+++		conf {
+++			groups = "gpio0_16_grp", "gpio0_17_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++	};
+++
+++	pinctrl_uart0_default: uart0-default {
+++		mux {
+++			groups = "uart0_4_grp";
+++			function = "uart0";
+++		};
+++
+++		conf {
+++			groups = "uart0_4_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++
+++		conf-rx {
+++			pins = "MIO18";
+++			bias-high-impedance;
+++		};
+++
+++		conf-tx {
+++			pins = "MIO19";
+++			bias-disable;
+++		};
+++	};
+++
+++	pinctrl_usb0_default: usb0-default {
+++		mux {
+++			groups = "usb0_0_grp";
+++			function = "usb0";
+++		};
+++
+++		conf {
+++			groups = "usb0_0_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++
+++		conf-rx {
+++			pins = "MIO52", "MIO53", "MIO55";
+++			bias-high-impedance;
+++		};
+++
+++		conf-tx {
+++			pins = "MIO54", "MIO56", "MIO57", "MIO58", "MIO59",
+++			       "MIO60", "MIO61", "MIO62", "MIO63";
+++			bias-disable;
+++		};
+++	};
+++
+++	pinctrl_gem3_default: gem3-default {
+++		mux {
+++			function = "ethernet3";
+++			groups = "ethernet3_0_grp";
+++		};
+++
+++		conf {
+++			groups = "ethernet3_0_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++
+++		conf-rx {
+++			pins = "MIO70", "MIO71", "MIO72", "MIO73", "MIO74",
+++									"MIO75";
+++			bias-high-impedance;
+++			low-power-disable;
+++		};
+++
+++		conf-tx {
+++			pins = "MIO64", "MIO65", "MIO66", "MIO67", "MIO68",
+++									"MIO69";
+++			bias-disable;
+++			low-power-enable;
+++		};
+++
+++		mux-mdio {
+++			function = "mdio3";
+++			groups = "mdio3_0_grp";
+++		};
+++
+++		conf-mdio {
+++			groups = "mdio3_0_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++			bias-disable;
+++		};
+++	};
+++
+++	pinctrl_sdhci1_default: sdhci1-default {
+++		mux {
+++			groups = "sdio1_0_grp";
+++			function = "sdio1";
+++		};
+++
+++		conf {
+++			groups = "sdio1_0_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++			bias-disable;
+++		};
+++
+++		mux-cd {
+++			groups = "sdio1_cd_0_grp";
+++			function = "sdio1_cd";
+++		};
+++
+++		conf-cd {
+++			groups = "sdio1_cd_0_grp";
+++			bias-high-impedance;
+++			bias-pull-up;
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++	};
+++
+++	pinctrl_gpio_default: gpio-default {
+++		mux {
+++			function = "gpio0";
+++			groups = "gpio0_22_grp", "gpio0_23_grp";
+++		};
+++
+++		conf {
+++			groups = "gpio0_22_grp", "gpio0_23_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++
+++		mux-msp {
+++			function = "gpio0";
+++			groups = "gpio0_13_grp", "gpio0_38_grp";
+++		};
+++
+++		conf-msp {
+++			groups = "gpio0_13_grp", "gpio0_38_grp";
+++			slew-rate = <SLEW_RATE_SLOW>;
+++			power-source = <IO_STANDARD_LVCMOS18>;
+++		};
+++
+++		conf-pull-up {
+++			pins = "MIO22";
+++			bias-pull-up;
+++		};
+++
+++		conf-pull-none {
+++			pins = "MIO13", "MIO23", "MIO38";
+++			bias-disable;
+++		};
+++	};
+++};
+++
+++&psgtr {
+++	status = "okay";
+++	/* nc, dp, usb3, sata */
+++	clocks = <&si5341 0 0>, <&si5341 0 2>, <&si5341 0 3>;
+++	clock-names = "ref1", "ref2", "ref3";
+++};
+++
+++&qspi {
+++	status = "okay";
+++	is-dual = <1>;
+++	flash@0 {
+++		compatible = "m25p80", "jedec,spi-nor"; /* 32MB */
+++		#address-cells = <1>;
+++		#size-cells = <1>;
+++		reg = <0x0>;
+++		spi-tx-bus-width = <1>;
+++		spi-rx-bus-width = <4>; /* FIXME also DUAL configuration possible */
+++		spi-max-frequency = <108000000>; /* Based on DC1 spec */
+++		partition@0 { /* for testing purpose */
+++			label = "qspi-fsbl-uboot";
+++			reg = <0x0 0x100000>;
+++		};
+++		partition@100000 { /* for testing purpose */
+++			label = "qspi-linux";
+++			reg = <0x100000 0x500000>;
+++		};
+++		partition@600000 { /* for testing purpose */
+++			label = "qspi-device-tree";
+++			reg = <0x600000 0x20000>;
+++		};
+++		partition@620000 { /* for testing purpose */
+++			label = "qspi-rootfs";
+++			reg = <0x620000 0x5E0000>;
+++		};
+++	};
+++};
+++
++ &rtc {
++ 	status = "okay";
++ };
++@@ -512,20 +821,68 @@ &sata {
++ 	ceva,p1-comwake-params = /bits/ 8 <0x06 0x14 0x08 0x0E>;
++ 	ceva,p1-burst-params = /bits/ 8 <0x13 0x08 0x4A 0x06>;
++ 	ceva,p1-retry-params = /bits/ 16 <0x96A4 0x3FFC>;
+++	phy-names = "sata-phy";
+++	phys = <&psgtr 3 PHY_TYPE_SATA 1 3>;
++ };
++ 
++ /* SD1 with level shifter */
++ &sdhci1 {
++ 	status = "okay";
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&pinctrl_sdhci1_default>;
+++	disable-wp;
+++	/*
+++	 * This property should be removed for supporting UHS mode
+++	 */
++ 	no-1-8-v;
+++	xlnx,mio-bank = <1>;
++ };
++ 
++ &uart0 {
++ 	status = "okay";
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&pinctrl_uart0_default>;
++ };
++ 
++ /* ULPI SMSC USB3320 */
++ &usb0 {
+++	status = "okay";
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&pinctrl_usb0_default>;
+++	phy-names = "usb3-phy";
+++	phys = <&psgtr 2 PHY_TYPE_USB3 0 2>;
+++};
+++
+++&dwc3_0 {
++ 	status = "okay";
++ 	dr_mode = "host";
+++	snps,usb3_lpm_capable;
+++	maximum-speed = "super-speed";
+++};
+++
+++&zynqmp_dpdma {
+++	status = "okay";
+++};
+++
+++&zynqmp_dpsub {
+++	status = "okay";
+++	phy-names = "dp-phy0", "dp-phy1";
+++	phys = <&psgtr 1 PHY_TYPE_DP 0 1>,
+++	       <&psgtr 0 PHY_TYPE_DP 1 1>;
+++};
+++
+++&zynqmp_dp_snd_pcm0 {
+++	status = "okay";
+++};
+++
+++&zynqmp_dp_snd_pcm1 {
+++	status = "okay";
+++};
+++
+++&zynqmp_dp_snd_card0 {
+++	status = "okay";
+++};
+++
+++&zynqmp_dp_snd_codec0 {
+++	status = "okay";
++ };
++diff --git a/arch/arm64/boot/dts/xilinx/zynqmp.dtsi b/arch/arm64/boot/dts/xilinx/zynqmp.dtsi
++index 515b15ed634a..6dcdbd8622b9 100644
++--- a/arch/arm64/boot/dts/xilinx/zynqmp.dtsi
+++++ b/arch/arm64/boot/dts/xilinx/zynqmp.dtsi
++@@ -2,7 +2,7 @@
++ /*
++  * dts file for Xilinx ZynqMP
++  *
++- * (C) Copyright 2014 - 2019, Xilinx, Inc.
+++ * (C) Copyright 2014 - 2021, Xilinx, Inc.
++  *
++  * Michal Simek <michal.simek@xilinx.com>
++  *
++@@ -12,6 +12,7 @@
++  * the License, or (at your option) any later version.
++  */
++ 
+++#include <dt-bindings/dma/xlnx-zynqmp-dpdma.h>
++ #include <dt-bindings/power/xlnx-zynqmp-power.h>
++ #include <dt-bindings/reset/xlnx-zynqmp-resets.h>
++ 
++@@ -99,9 +100,35 @@ opp03 {
++ 		};
++ 	};
++ 
+++	zynqmp_ipi: zynqmp_ipi {
+++		u-boot,dm-pre-reloc;
+++		compatible = "xlnx,zynqmp-ipi-mailbox";
+++		interrupt-parent = <&gic>;
+++		interrupts = <0 35 4>;
+++		xlnx,ipi-id = <0>;
+++		#address-cells = <2>;
+++		#size-cells = <2>;
+++		ranges;
+++
+++		ipi_mailbox_pmu1: mailbox@ff990400 {
+++			u-boot,dm-pre-reloc;
+++			reg = <0x0 0xff9905c0 0x0 0x20>,
+++			      <0x0 0xff9905e0 0x0 0x20>,
+++			      <0x0 0xff990e80 0x0 0x20>,
+++			      <0x0 0xff990ea0 0x0 0x20>;
+++			reg-names = "local_request_region",
+++				    "local_response_region",
+++				    "remote_request_region",
+++				    "remote_response_region";
+++			#mbox-cells = <1>;
+++			xlnx,ipi-id = <4>;
+++		};
+++	};
+++
++ 	dcc: dcc {
++ 		compatible = "arm,dcc";
++ 		status = "disabled";
+++		u-boot,dm-pre-reloc;
++ 	};
++ 
++ 	pmu {
++@@ -123,26 +150,15 @@ zynqmp_firmware: zynqmp-firmware {
++ 			compatible = "xlnx,zynqmp-firmware";
++ 			#power-domain-cells = <1>;
++ 			method = "smc";
+++			u-boot,dm-pre-reloc;
++ 
++ 			zynqmp_power: zynqmp-power {
+++				u-boot,dm-pre-reloc;
++ 				compatible = "xlnx,zynqmp-power";
++ 				interrupt-parent = <&gic>;
++ 				interrupts = <0 35 4>;
++-			};
++-
++-			zynqmp_clk: clock-controller {
++-				#clock-cells = <1>;
++-				compatible = "xlnx,zynqmp-clk";
++-				clocks = <&pss_ref_clk>,
++-					 <&video_clk>,
++-					 <&pss_alt_ref_clk>,
++-					 <&aux_ref_clk>,
++-					 <&gt_crx_ref_clk>;
++-				clock-names = "pss_ref_clk",
++-					      "video_clk",
++-					      "pss_alt_ref_clk",
++-					      "aux_ref_clk",
++-					      "gt_crx_ref_clk";
+++				mboxes = <&ipi_mailbox_pmu1 0>, <&ipi_mailbox_pmu1 1>;
+++				mbox-names = "tx", "rx";
++ 			};
++ 
++ 			nvmem_firmware {
++@@ -153,15 +169,89 @@ nvmem_firmware {
++ 				soc_revision: soc_revision@0 {
++ 					reg = <0x0 0x4>;
++ 				};
+++				/* efuse access */
+++				efuse_dna: efuse_dna@c {
+++					reg = <0xc 0xc>;
+++				};
+++				efuse_usr0: efuse_usr0@20 {
+++					reg = <0x20 0x4>;
+++				};
+++				efuse_usr1: efuse_usr1@24 {
+++					reg = <0x24 0x4>;
+++				};
+++				efuse_usr2: efuse_usr2@28 {
+++					reg = <0x28 0x4>;
+++				};
+++				efuse_usr3: efuse_usr3@2c {
+++					reg = <0x2c 0x4>;
+++				};
+++				efuse_usr4: efuse_usr4@30 {
+++					reg = <0x30 0x4>;
+++				};
+++				efuse_usr5: efuse_usr5@34 {
+++					reg = <0x34 0x4>;
+++				};
+++				efuse_usr6: efuse_usr6@38 {
+++					reg = <0x38 0x4>;
+++				};
+++				efuse_usr7: efuse_usr7@3c {
+++					reg = <0x3c 0x4>;
+++				};
+++				efuse_miscusr: efuse_miscusr@40 {
+++					reg = <0x40 0x4>;
+++				};
+++				efuse_chash: efuse_chash@50 {
+++					reg = <0x50 0x4>;
+++				};
+++				efuse_pufmisc: efuse_pufmisc@54 {
+++					reg = <0x54 0x4>;
+++				};
+++				efuse_sec: efuse_sec@58 {
+++					reg = <0x58 0x4>;
+++				};
+++				efuse_spkid: efuse_spkid@5c {
+++					reg = <0x5c 0x4>;
+++				};
+++				efuse_ppk0hash: efuse_ppk0hash@a0 {
+++					reg = <0xa0 0x30>;
+++				};
+++				efuse_ppk1hash: efuse_ppk1hash@d0 {
+++					reg = <0xd0 0x30>;
+++				};
++ 			};
++ 
++ 			zynqmp_pcap: pcap {
++ 				compatible = "xlnx,zynqmp-pcap-fpga";
+++				clock-names = "ref_clk";
++ 			};
++ 
++ 			xlnx_aes: zynqmp-aes {
++ 				compatible = "xlnx,zynqmp-aes";
++ 			};
+++
+++			zynqmp_reset: reset-controller {
+++				compatible = "xlnx,zynqmp-reset";
+++				#reset-cells = <1>;
+++			};
+++
+++			pinctrl0: pinctrl {
+++				compatible = "xlnx,zynqmp-pinctrl";
+++				status = "disabled";
+++			};
+++
+++			xlnx_keccak_384: sha384 {
+++				compatible = "xlnx,zynqmp-keccak-384";
+++			};
+++
+++			xlnx_rsa: zynqmp-rsa {
+++				compatible = "xlnx,zynqmp-rsa";
+++			};
+++
+++			modepin_gpio: gpio {
+++				compatible = "xlnx,zynqmp-gpio-modepin";
+++				gpio-controller;
+++				#gpio-cells = <2>;
+++			};
++ 		};
++ 	};
++ 
++@@ -174,6 +264,10 @@ timer {
++ 			     <1 10 0xf08>;
++ 	};
++ 
+++	edac {
+++		compatible = "arm,cortex-a53-edac";
+++	};
+++
++ 	fpga_full: fpga-full {
++ 		compatible = "fpga-region";
++ 		fpga-mgr = <&zynqmp_pcap>;
++@@ -184,6 +278,7 @@ fpga_full: fpga-full {
++ 
++ 	amba: axi {
++ 		compatible = "simple-bus";
+++		u-boot,dm-pre-reloc;
++ 		#address-cells = <2>;
++ 		#size-cells = <2>;
++ 		ranges;
++@@ -214,6 +309,7 @@ can1: can@ff070000 {
++ 
++ 		cci: cci@fd6e0000 {
++ 			compatible = "arm,cci-400";
+++			status = "disabled";
++ 			reg = <0x0 0xfd6e0000 0x0 0x9000>;
++ 			ranges = <0x0 0x0 0xfd6e0000 0x10000>;
++ 			#address-cells = <1>;
++@@ -240,6 +336,8 @@ fpd_dma_chan1: dma@fd500000 {
++ 			interrupts = <0 124 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14e8>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -251,6 +349,8 @@ fpd_dma_chan2: dma@fd510000 {
++ 			interrupts = <0 125 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14e9>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -262,6 +362,8 @@ fpd_dma_chan3: dma@fd520000 {
++ 			interrupts = <0 126 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14ea>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -273,6 +375,8 @@ fpd_dma_chan4: dma@fd530000 {
++ 			interrupts = <0 127 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14eb>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -284,6 +388,8 @@ fpd_dma_chan5: dma@fd540000 {
++ 			interrupts = <0 128 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14ec>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -295,6 +401,8 @@ fpd_dma_chan6: dma@fd550000 {
++ 			interrupts = <0 129 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14ed>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -306,6 +414,8 @@ fpd_dma_chan7: dma@fd560000 {
++ 			interrupts = <0 130 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14ee>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -317,6 +427,8 @@ fpd_dma_chan8: dma@fd570000 {
++ 			interrupts = <0 131 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <128>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x14ef>;
++ 			power-domains = <&zynqmp_firmware PD_GDMA>;
++ 		};
++ 
++@@ -332,6 +444,17 @@ gic: interrupt-controller@f9010000 {
++ 			interrupts = <1 9 0xf04>;
++ 		};
++ 
+++		gpu: gpu@fd4b0000 {
+++			status = "disabled";
+++			compatible = "arm,mali-400", "arm,mali-utgard";
+++			reg = <0x0 0xfd4b0000 0x0 0x10000>;
+++			interrupt-parent = <&gic>;
+++			interrupts = <0 132 4>, <0 132 4>, <0 132 4>, <0 132 4>, <0 132 4>, <0 132 4>;
+++			interrupt-names = "IRQGP", "IRQGPMMU", "IRQPP0", "IRQPPMMU0", "IRQPP1", "IRQPPMMU1";
+++			clock-names = "gpu", "gpu_pp0", "gpu_pp1";
+++			power-domains = <&zynqmp_firmware PD_GPU>;
+++		};
+++
++ 		/* LPDDMA default allows only secured access. inorder to enable
++ 		 * These dma channels, Users should ensure that these dma
++ 		 * Channels are allowed for non secure access.
++@@ -344,6 +467,8 @@ lpd_dma_chan1: dma@ffa80000 {
++ 			interrupts = <0 77 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x868>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -355,6 +480,8 @@ lpd_dma_chan2: dma@ffa90000 {
++ 			interrupts = <0 78 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x869>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -366,6 +493,8 @@ lpd_dma_chan3: dma@ffaa0000 {
++ 			interrupts = <0 79 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x86a>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -377,6 +506,8 @@ lpd_dma_chan4: dma@ffab0000 {
++ 			interrupts = <0 80 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x86b>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -388,6 +519,8 @@ lpd_dma_chan5: dma@ffac0000 {
++ 			interrupts = <0 81 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x86c>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -399,6 +532,8 @@ lpd_dma_chan6: dma@ffad0000 {
++ 			interrupts = <0 82 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x86d>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -410,6 +545,8 @@ lpd_dma_chan7: dma@ffae0000 {
++ 			interrupts = <0 83 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x86e>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -421,6 +558,8 @@ lpd_dma_chan8: dma@ffaf0000 {
++ 			interrupts = <0 84 4>;
++ 			clock-names = "clk_main", "clk_apb";
++ 			xlnx,bus-width = <64>;
+++			#stream-id-cells = <1>;
+++			/* iommus = <&smmu 0x86f>; */
++ 			power-domains = <&zynqmp_firmware PD_ADMA>;
++ 		};
++ 
++@@ -431,6 +570,20 @@ mc: memory-controller@fd070000 {
++ 			interrupts = <0 112 4>;
++ 		};
++ 
+++		nand0: nand-controller@ff100000 {
+++			compatible = "xlnx,zynqmp-nand-controller", "arasan,nfc-v3p10";
+++			status = "disabled";
+++			reg = <0x0 0xff100000 0x0 0x1000>;
+++			clock-names = "controller", "bus";
+++			interrupt-parent = <&gic>;
+++			interrupts = <0 14 4>;
+++			#address-cells = <1>;
+++			#size-cells = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x872>;
+++			power-domains = <&zynqmp_firmware PD_NAND>;
+++		};
+++
++ 		gem0: ethernet@ff0b0000 {
++ 			compatible = "cdns,zynqmp-gem", "cdns,gem";
++ 			status = "disabled";
++@@ -440,6 +593,8 @@ gem0: ethernet@ff0b0000 {
++ 			clock-names = "pclk", "hclk", "tx_clk";
++ 			#address-cells = <1>;
++ 			#size-cells = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x874>;
++ 			power-domains = <&zynqmp_firmware PD_ETH_0>;
++ 		};
++ 
++@@ -452,6 +607,8 @@ gem1: ethernet@ff0c0000 {
++ 			clock-names = "pclk", "hclk", "tx_clk";
++ 			#address-cells = <1>;
++ 			#size-cells = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x875>;
++ 			power-domains = <&zynqmp_firmware PD_ETH_1>;
++ 		};
++ 
++@@ -464,6 +621,8 @@ gem2: ethernet@ff0d0000 {
++ 			clock-names = "pclk", "hclk", "tx_clk";
++ 			#address-cells = <1>;
++ 			#size-cells = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x876>;
++ 			power-domains = <&zynqmp_firmware PD_ETH_2>;
++ 		};
++ 
++@@ -476,6 +635,8 @@ gem3: ethernet@ff0e0000 {
++ 			clock-names = "pclk", "hclk", "tx_clk";
++ 			#address-cells = <1>;
++ 			#size-cells = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x877>;
++ 			power-domains = <&zynqmp_firmware PD_ETH_3>;
++ 		};
++ 
++@@ -514,6 +675,85 @@ i2c1: i2c@ff030000 {
++ 			power-domains = <&zynqmp_firmware PD_I2C_1>;
++ 		};
++ 
+++		ocm: memory-controller@ff960000 {
+++			compatible = "xlnx,zynqmp-ocmc-1.0";
+++			reg = <0x0 0xff960000 0x0 0x1000>;
+++			interrupt-parent = <&gic>;
+++			interrupts = <0 10 4>;
+++		};
+++
+++		perf_monitor_ocm: perf-monitor@ffa00000 {
+++			compatible = "xlnx,axi-perf-monitor";
+++			reg = <0x0 0xffa00000 0x0 0x10000>;
+++			interrupts = <0 25 4>;
+++			interrupt-parent = <&gic>;
+++			xlnx,enable-profile = <0>;
+++			xlnx,enable-trace = <0>;
+++			xlnx,num-monitor-slots = <1>;
+++			xlnx,enable-event-count = <1>;
+++			xlnx,enable-event-log = <1>;
+++			xlnx,have-sampled-metric-cnt = <1>;
+++			xlnx,num-of-counters = <8>;
+++			xlnx,metric-count-width = <32>;
+++			xlnx,metrics-sample-count-width = <32>;
+++			xlnx,global-count-width = <32>;
+++			xlnx,metric-count-scale = <1>;
+++		};
+++
+++		perf_monitor_ddr: perf-monitor@fd0b0000 {
+++			compatible = "xlnx,axi-perf-monitor";
+++			reg = <0x0 0xfd0b0000 0x0 0x10000>;
+++			interrupts = <0 123 4>;
+++			interrupt-parent = <&gic>;
+++			xlnx,enable-profile = <0>;
+++			xlnx,enable-trace = <0>;
+++			xlnx,num-monitor-slots = <6>;
+++			xlnx,enable-event-count = <1>;
+++			xlnx,enable-event-log = <0>;
+++			xlnx,have-sampled-metric-cnt = <1>;
+++			xlnx,num-of-counters = <10>;
+++			xlnx,metric-count-width = <32>;
+++			xlnx,metrics-sample-count-width = <32>;
+++			xlnx,global-count-width = <32>;
+++			xlnx,metric-count-scale = <1>;
+++		};
+++
+++		perf_monitor_cci: perf-monitor@fd490000 {
+++			compatible = "xlnx,axi-perf-monitor";
+++			reg = <0x0 0xfd490000 0x0 0x10000>;
+++			interrupts = <0 123 4>;
+++			interrupt-parent = <&gic>;
+++			xlnx,enable-profile = <0>;
+++			xlnx,enable-trace = <0>;
+++			xlnx,num-monitor-slots = <1>;
+++			xlnx,enable-event-count = <1>;
+++			xlnx,enable-event-log = <0>;
+++			xlnx,have-sampled-metric-cnt = <1>;
+++			xlnx,num-of-counters = <8>;
+++			xlnx,metric-count-width = <32>;
+++			xlnx,metrics-sample-count-width = <32>;
+++			xlnx,global-count-width = <32>;
+++			xlnx,metric-count-scale = <1>;
+++		};
+++
+++		perf_monitor_lpd: perf-monitor@ffa10000 {
+++			compatible = "xlnx,axi-perf-monitor";
+++			reg = <0x0 0xffa10000 0x0 0x10000>;
+++			interrupts = <0 25 4>;
+++			interrupt-parent = <&gic>;
+++			xlnx,enable-profile = <0>;
+++			xlnx,enable-trace = <0>;
+++			xlnx,num-monitor-slots = <1>;
+++			xlnx,enable-event-count = <1>;
+++			xlnx,enable-event-log = <1>;
+++			xlnx,have-sampled-metric-cnt = <1>;
+++			xlnx,num-of-counters = <8>;
+++			xlnx,metric-count-width = <32>;
+++			xlnx,metrics-sample-count-width = <32>;
+++			xlnx,global-count-width = <32>;
+++			xlnx,metric-count-scale = <1>;
+++		};
+++
++ 		pcie: pcie@fd0e0000 {
++ 			compatible = "xlnx,nwl-pcie-2.11";
++ 			status = "disabled";
++@@ -535,14 +775,16 @@ pcie: pcie@fd0e0000 {
++ 			      <0x0 0xfd480000 0x0 0x1000>,
++ 			      <0x80 0x00000000 0x0 0x1000000>;
++ 			reg-names = "breg", "pcireg", "cfg";
++-			ranges = <0x02000000 0x00000000 0xe0000000 0x00000000 0xe0000000 0x00000000 0x10000000	/* non-prefetchable memory */
++-				  0x43000000 0x00000006 0x00000000 0x00000006 0x00000000 0x00000002 0x00000000>;/* prefetchable memory */
+++			ranges = <0x02000000 0x00000000 0xe0000000 0x00000000 0xe0000000 0x00000000 0x10000000>,/* non-prefetchable memory */
+++				 <0x43000000 0x00000006 0x00000000 0x00000006 0x00000000 0x00000002 0x00000000>;/* prefetchable memory */
++ 			bus-range = <0x00 0xff>;
++ 			interrupt-map-mask = <0x0 0x0 0x0 0x7>;
++ 			interrupt-map = <0x0 0x0 0x0 0x1 &pcie_intc 0x1>,
++ 					<0x0 0x0 0x0 0x2 &pcie_intc 0x2>,
++ 					<0x0 0x0 0x0 0x3 &pcie_intc 0x3>,
++ 					<0x0 0x0 0x0 0x4 &pcie_intc 0x4>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x4d0>;
++ 			power-domains = <&zynqmp_firmware PD_PCIE>;
++ 			pcie_intc: legacy-interrupt-controller {
++ 				interrupt-controller;
++@@ -551,6 +793,23 @@ pcie_intc: legacy-interrupt-controller {
++ 			};
++ 		};
++ 
+++		qspi: spi@ff0f0000 {
+++			u-boot,dm-pre-reloc;
+++			compatible = "xlnx,zynqmp-qspi-1.0";
+++			status = "disabled";
+++			clock-names = "ref_clk", "pclk";
+++			interrupts = <0 15 4>;
+++			interrupt-parent = <&gic>;
+++			num-cs = <1>;
+++			reg = <0x0 0xff0f0000 0x0 0x1000>,
+++			      <0x0 0xc0000000 0x0 0x8000000>;
+++			#address-cells = <1>;
+++			#size-cells = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x873>;
+++			power-domains = <&zynqmp_firmware PD_QSPI>;
+++		};
+++
++ 		psgtr: phy@fd400000 {
++ 			compatible = "xlnx,zynqmp-psgtr-v1.1";
++ 			status = "disabled";
++@@ -567,7 +826,7 @@ rtc: rtc@ffa60000 {
++ 			interrupt-parent = <&gic>;
++ 			interrupts = <0 26 4>, <0 27 4>;
++ 			interrupt-names = "alarm", "sec";
++-			calibration = <0x8000>;
+++			calibration = <0x7FFF>;
++ 		};
++ 
++ 		sata: ahci@fd0c0000 {
++@@ -577,27 +836,40 @@ sata: ahci@fd0c0000 {
++ 			interrupt-parent = <&gic>;
++ 			interrupts = <0 133 4>;
++ 			power-domains = <&zynqmp_firmware PD_SATA>;
+++			resets = <&zynqmp_reset ZYNQMP_RESET_SATA>;
+++			#stream-id-cells = <4>;
+++			/* iommus = <&smmu 0x4c0>, <&smmu 0x4c1>, */
+++			/*	 <&smmu 0x4c2>, <&smmu 0x4c3>; */
+++			/* dma-coherent; */
++ 		};
++ 
++ 		sdhci0: mmc@ff160000 {
+++			u-boot,dm-pre-reloc;
++ 			compatible = "xlnx,zynqmp-8.9a", "arasan,sdhci-8.9a";
++ 			status = "disabled";
++ 			interrupt-parent = <&gic>;
++ 			interrupts = <0 48 4>;
++ 			reg = <0x0 0xff160000 0x0 0x1000>;
++ 			clock-names = "clk_xin", "clk_ahb";
+++			xlnx,device_id = <0>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x870>;
++ 			#clock-cells = <1>;
++ 			clock-output-names = "clk_out_sd0", "clk_in_sd0";
++ 			power-domains = <&zynqmp_firmware PD_SD_0>;
++ 		};
++ 
++ 		sdhci1: mmc@ff170000 {
+++			u-boot,dm-pre-reloc;
++ 			compatible = "xlnx,zynqmp-8.9a", "arasan,sdhci-8.9a";
++ 			status = "disabled";
++ 			interrupt-parent = <&gic>;
++ 			interrupts = <0 49 4>;
++ 			reg = <0x0 0xff170000 0x0 0x1000>;
++ 			clock-names = "clk_xin", "clk_ahb";
+++			xlnx,device_id = <1>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0x871>;
++ 			#clock-cells = <1>;
++ 			clock-output-names = "clk_out_sd1", "clk_in_sd1";
++ 			power-domains = <&zynqmp_firmware PD_SD_1>;
++@@ -606,6 +878,7 @@ sdhci1: mmc@ff170000 {
++ 		smmu: iommu@fd800000 {
++ 			compatible = "arm,mmu-500";
++ 			reg = <0x0 0xfd800000 0x0 0x20000>;
+++			#iommu-cells = <1>;
++ 			status = "disabled";
++ 			#global-interrupts = <1>;
++ 			interrupt-parent = <&gic>;
++@@ -681,6 +954,7 @@ ttc3: timer@ff140000 {
++ 		};
++ 
++ 		uart0: serial@ff000000 {
+++			u-boot,dm-pre-reloc;
++ 			compatible = "cdns,uart-r1p12", "xlnx,xuartps";
++ 			status = "disabled";
++ 			interrupt-parent = <&gic>;
++@@ -691,6 +965,7 @@ uart0: serial@ff000000 {
++ 		};
++ 
++ 		uart1: serial@ff010000 {
+++			u-boot,dm-pre-reloc;
++ 			compatible = "cdns,uart-r1p12", "xlnx,xuartps";
++ 			status = "disabled";
++ 			interrupt-parent = <&gic>;
++@@ -700,24 +975,69 @@ uart1: serial@ff010000 {
++ 			power-domains = <&zynqmp_firmware PD_UART_1>;
++ 		};
++ 
++-		usb0: usb@fe200000 {
++-			compatible = "snps,dwc3";
+++		usb0: usb0@ff9d0000 {
+++			#address-cells = <2>;
+++			#size-cells = <2>;
++ 			status = "disabled";
++-			interrupt-parent = <&gic>;
++-			interrupts = <0 65 4>;
++-			reg = <0x0 0xfe200000 0x0 0x40000>;
++-			clock-names = "clk_xin", "clk_ahb";
+++			compatible = "xlnx,zynqmp-dwc3";
+++			reg = <0x0 0xff9d0000 0x0 0x100>;
+++			clock-names = "bus_clk", "ref_clk";
++ 			power-domains = <&zynqmp_firmware PD_USB_0>;
+++			resets = <&zynqmp_reset ZYNQMP_RESET_USB0_CORERESET>,
+++				 <&zynqmp_reset ZYNQMP_RESET_USB0_HIBERRESET>,
+++				 <&zynqmp_reset ZYNQMP_RESET_USB0_APB>;
+++			reset-names = "usb_crst", "usb_hibrst", "usb_apbrst";
+++			reset-gpio = <&modepin_gpio 1 0>;
+++			ranges;
+++
+++			dwc3_0: dwc3@fe200000 {
+++				compatible = "snps,dwc3";
+++				status = "disabled";
+++				reg = <0x0 0xfe200000 0x0 0x40000>;
+++				interrupt-parent = <&gic>;
+++				interrupt-names = "dwc_usb3", "otg", "hiber";
+++				interrupts = <0 65 4>, <0 69 4>, <0 75 4>;
+++				#stream-id-cells = <1>;
+++				iommus = <&smmu 0x860>;
+++				snps,quirk-frame-length-adjustment = <0x20>;
+++				snps,refclk_fladj;
+++				snps,enable_guctl1_resume_quirk;
+++				snps,enable_guctl1_ipd_quirk;
+++				snps,xhci-stream-quirk;
+++				/* dma-coherent; */
+++			};
++ 		};
++ 
++-		usb1: usb@fe300000 {
++-			compatible = "snps,dwc3";
+++		usb1: usb1@ff9e0000 {
+++			#address-cells = <2>;
+++			#size-cells = <2>;
++ 			status = "disabled";
++-			interrupt-parent = <&gic>;
++-			interrupts = <0 70 4>;
++-			reg = <0x0 0xfe300000 0x0 0x40000>;
++-			clock-names = "clk_xin", "clk_ahb";
+++			compatible = "xlnx,zynqmp-dwc3";
+++			reg = <0x0 0xff9e0000 0x0 0x100>;
+++			clock-names = "bus_clk", "ref_clk";
++ 			power-domains = <&zynqmp_firmware PD_USB_1>;
+++			resets = <&zynqmp_reset ZYNQMP_RESET_USB1_CORERESET>,
+++				 <&zynqmp_reset ZYNQMP_RESET_USB1_HIBERRESET>,
+++				 <&zynqmp_reset ZYNQMP_RESET_USB1_APB>;
+++			reset-names = "usb_crst", "usb_hibrst", "usb_apbrst";
+++			ranges;
+++
+++			dwc3_1: dwc3@fe300000 {
+++				compatible = "snps,dwc3";
+++				status = "disabled";
+++				reg = <0x0 0xfe300000 0x0 0x40000>;
+++				interrupt-parent = <&gic>;
+++				interrupt-names = "dwc_usb3", "otg", "hiber";
+++				interrupts = <0 70 4>, <0 74 4>, <0 76 4>;
+++				#stream-id-cells = <1>;
+++				iommus = <&smmu 0x861>;
+++				snps,quirk-frame-length-adjustment = <0x20>;
+++				snps,refclk_fladj;
+++				snps,enable_guctl1_resume_quirk;
+++				snps,enable_guctl1_ipd_quirk;
+++				snps,xhci-stream-quirk;
+++				/* dma-coherent; */
+++			};
++ 		};
++ 
++ 		watchdog0: watchdog@fd4d0000 {
++@@ -726,7 +1046,110 @@ watchdog0: watchdog@fd4d0000 {
++ 			interrupt-parent = <&gic>;
++ 			interrupts = <0 113 1>;
++ 			reg = <0x0 0xfd4d0000 0x0 0x1000>;
+++			timeout-sec = <60>;
+++			reset-on-timeout;
+++		};
+++
+++		lpd_watchdog: watchdog@ff150000 {
+++			compatible = "cdns,wdt-r1p2";
+++			status = "disabled";
+++			interrupt-parent = <&gic>;
+++			interrupts = <0 52 1>;
+++			reg = <0x0 0xff150000 0x0 0x1000>;
++ 			timeout-sec = <10>;
++ 		};
+++
+++		xilinx_ams: ams@ffa50000 {
+++			compatible = "xlnx,zynqmp-ams";
+++			status = "disabled";
+++			interrupt-parent = <&gic>;
+++			interrupts = <0 56 4>;
+++			interrupt-names = "ams-irq";
+++			reg = <0x0 0xffa50000 0x0 0x800>;
+++			reg-names = "ams-base";
+++			#address-cells = <2>;
+++			#size-cells = <2>;
+++			#io-channel-cells = <1>;
+++			ranges;
+++
+++			ams_ps: ams_ps@ffa50800 {
+++				compatible = "xlnx,zynqmp-ams-ps";
+++				status = "disabled";
+++				reg = <0x0 0xffa50800 0x0 0x400>;
+++			};
+++
+++			ams_pl: ams_pl@ffa50c00 {
+++				compatible = "xlnx,zynqmp-ams-pl";
+++				status = "disabled";
+++				reg = <0x0 0xffa50c00 0x0 0x400>;
+++			};
+++		};
+++
+++		zynqmp_dpdma: dma-controller@fd4c0000 {
+++			compatible = "xlnx,zynqmp-dpdma";
+++			status = "disabled";
+++			reg = <0x0 0xfd4c0000 0x0 0x1000>;
+++			interrupts = <0 122 4>;
+++			interrupt-parent = <&gic>;
+++			clock-names = "axi_clk";
+++			power-domains = <&zynqmp_firmware PD_DP>;
+++			dma-channels = <6>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0xce4>;
+++			#dma-cells = <1>;
+++		};
+++
+++		zynqmp_dpsub: display@fd4a0000 {
+++			compatible = "xlnx,zynqmp-dpsub-1.7";
+++			status = "disabled";
+++			reg = <0x0 0xfd4a0000 0x0 0x1000>,
+++			      <0x0 0xfd4aa000 0x0 0x1000>,
+++			      <0x0 0xfd4ab000 0x0 0x1000>,
+++			      <0x0 0xfd4ac000 0x0 0x1000>;
+++			reg-names = "dp", "blend", "av_buf", "aud";
+++			interrupts = <0 119 4>;
+++			interrupt-parent = <&gic>;
+++			#stream-id-cells = <1>;
+++			iommus = <&smmu 0xce3>;
+++
+++			clock-names = "dp_apb_clk", "dp_aud_clk",
+++				      "dp_vtc_pixel_clk_in";
+++
+++			power-domains = <&zynqmp_firmware PD_DP>;
+++			resets = <&zynqmp_reset ZYNQMP_RESET_DP>;
+++			dma-names = "vid0", "vid1", "vid2", "gfx0";
+++			dmas = <&zynqmp_dpdma ZYNQMP_DPDMA_VIDEO0>,
+++			       <&zynqmp_dpdma ZYNQMP_DPDMA_VIDEO1>,
+++			       <&zynqmp_dpdma ZYNQMP_DPDMA_VIDEO2>,
+++			       <&zynqmp_dpdma ZYNQMP_DPDMA_GRAPHICS>;
+++
+++			/* dummy node to indicate there's no child i2c device */
+++			i2c-bus {
+++			};
+++
+++			zynqmp_dp_snd_codec0: zynqmp_dp_snd_codec0 {
+++				compatible = "xlnx,dp-snd-codec";
+++				clock-names = "aud_clk";
+++			};
+++
+++			zynqmp_dp_snd_pcm0: zynqmp_dp_snd_pcm0 {
+++				compatible = "xlnx,dp-snd-pcm0";
+++				dmas = <&zynqmp_dpdma 4>;
+++				dma-names = "tx";
+++			};
+++
+++			zynqmp_dp_snd_pcm1: zynqmp_dp_snd_pcm1 {
+++				compatible = "xlnx,dp-snd-pcm1";
+++				dmas = <&zynqmp_dpdma 5>;
+++				dma-names = "tx";
+++			};
+++
+++			zynqmp_dp_snd_card0: zynqmp_dp_snd_card {
+++				compatible = "xlnx,dp-snd-card";
+++				xlnx,dp-snd-pcm = <&zynqmp_dp_snd_pcm0>,
+++						  <&zynqmp_dp_snd_pcm1>;
+++				xlnx,dp-snd-codec = <&zynqmp_dp_snd_codec0>;
+++			};
+++		};
++ 	};
++ };
++-- 
++2.25.1
++
+diff --git a/meta-titanium/recipes-kernel/linux/files/x4xx.scc b/meta-titanium/recipes-kernel/linux/files/x4xx.scc
+index 64ae794..430e90e 100644
+--- a/meta-titanium/recipes-kernel/linux/files/x4xx.scc
++++ b/meta-titanium/recipes-kernel/linux/files/x4xx.scc
+@@ -61,3 +61,4 @@ patch 0011-pinctrl-zynqmp-Drop-pinctrl_unregister-for-devm_-reg.patch
+ patch 0012-dt-bindings-fpga-Add-doc-for-the-xilinx-afi-config-d.patch
+ patch 0013-firmware-xilinx-Add-AFI-ioctl-support.patch
+ patch 0014-fpga-Add-xilinx-AFI-config-driver.patch
++patch 0015-x411-support-add-device-tree-changes-to-zynqmp-.dts-.patch
+\ No newline at end of file
+diff --git a/meta-titanium/recipes-kernel/linux/linux-x4xx.inc b/meta-titanium/recipes-kernel/linux/linux-x4xx.inc
+index 92ec3a5..88f99d1 100644
+--- a/meta-titanium/recipes-kernel/linux/linux-x4xx.inc
++++ b/meta-titanium/recipes-kernel/linux/linux-x4xx.inc
+@@ -12,7 +12,7 @@ KERNEL_VERSION_SANITY_SKIP="1"
+ 
+ LINUX_VERSION_EXTENSION = "-x4xx"
+ SRC_URI_ni-titanium = "git://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git;branch=${KBRANCH}"
+-COMPATIBLE_MACHINE_ni-titanium = "ni-titanium-rev2|ni-titanium-rev3|ni-titanium-rev4|ni-titanium-rev5"
++COMPATIBLE_MACHINE_ni-titanium = "ni-titanium-rev1|ni-titanium-rev2|ni-titanium-rev3|ni-titanium-rev4|ni-titanium-rev5"
+ KMACHINE_ni-titanium = "ni-titanium"
+ KCONFIG_MODE ?= "--alldefconfig"
+ PV = "${LINUX_VERSION}+git${SRCPV}"

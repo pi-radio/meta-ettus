@@ -1,0 +1,90 @@
+diff --git a/meta-titanium/recipes-bsp/u-boot/files/0002-x411-add-netboot_pxe-boot-option-to-make-network-boo.patch b/meta-titanium/recipes-bsp/u-boot/files/0002-x411-add-netboot_pxe-boot-option-to-make-network-boo.patch
+new file mode 100644
+index 0000000..6bd0fb8
+--- /dev/null
++++ b/meta-titanium/recipes-bsp/u-boot/files/0002-x411-add-netboot_pxe-boot-option-to-make-network-boo.patch
+@@ -0,0 +1,41 @@
++From 2115202443c8e8d9fdaf021c2268caa2484ad746 Mon Sep 17 00:00:00 2001
++From: Piotr Krysik <ptrkrysik@gmail.com>
++Date: Fri, 29 Apr 2022 12:31:47 +0200
++Subject: [PATCH] x411: add netboot_pxe boot option to make network boot easier
++
++Running netboot_pxe will cause u-boot to boot from
++network using PXE. On the server side configuration
++of DHCP, TFTP and NFS is required. The tftproot on the server
++should contain 'pxelinux.cfg/default' configuration file.
++Example content of this file:
++LABEL Linux
++KERNEL fitImage
++APPEND earlycon clk_ignore_unused cpuidle.off=1 console=ttyPS0,115200 root=/dev/nfs nfsroot=192.168.0.1:/nfsroot/x4xx_3,v3,tcp uio_pdrv_genirq.of_id=usrp-uio ip=dhcp rw
++---
++ include/configs/ni-x411.h | 3 +++
++ 1 file changed, 3 insertions(+)
++
++diff --git a/include/configs/ni-x411.h b/include/configs/ni-x411.h
++index 5b3151f6fa..f014591dfd 100644
++--- a/include/configs/ni-x411.h
+++++ b/include/configs/ni-x411.h
++@@ -17,6 +17,8 @@
++ #define CONFIG_EXTRA_ENV_SETTINGS \
++         "fit_image=boot/fitImage\0" \
++         "load_addr=0x2000000\0" \
+++        "kernel_addr_r=0x18000000\0" \
+++        "pxefile_addr_r=0x10000000\0" \
++         "bootargs=uio_pdrv_genirq.of_id=usrp-uio at24.io_limit=64 rootwait clk_ignore_unused\0" \
++         "emmcboot=" \
++           "run mender_setup; " \
++@@ -42,6 +44,7 @@
++           "echo Loading FIT to RAM via DHCP/TFTP && " \
++           "dhcp ${load_addr} ${tftproot}/${fit_image} && "\
++           "bootm ${load_addr}#conf@ni_${variant}.dtb${overlays}\0" \
+++        "netboot_pxe=dhcp; if pxe get; then pxe boot; fi\0" \
++         "distro_bootcmd=run $modeboot\0" \
++         EXTRA_ENV_MACHINE_DEFAULTS
++ 
++-- 
++2.25.1
++
+diff --git a/meta-titanium/recipes-bsp/u-boot/files/0003-x411-run-PXE-boot-for-jtagboot-mode-by-default.patch b/meta-titanium/recipes-bsp/u-boot/files/0003-x411-run-PXE-boot-for-jtagboot-mode-by-default.patch
+new file mode 100644
+index 0000000..058511d
+--- /dev/null
++++ b/meta-titanium/recipes-bsp/u-boot/files/0003-x411-run-PXE-boot-for-jtagboot-mode-by-default.patch
+@@ -0,0 +1,24 @@
++From 72af910f38e6cc0e65189edef4d6298d123d113c Mon Sep 17 00:00:00 2001
++From: Piotr Krysik <ptrkrysik@gmail.com>
++Date: Fri, 29 Apr 2022 13:36:33 +0200
++Subject: [PATCH] x411: run PXE boot for jtagboot mode by default
++
++---
++ include/configs/ni-x411.h | 1 +
++ 1 file changed, 1 insertion(+)
++
++diff --git a/include/configs/ni-x411.h b/include/configs/ni-x411.h
++index f014591dfd..678f9357df 100644
++--- a/include/configs/ni-x411.h
+++++ b/include/configs/ni-x411.h
++@@ -45,6 +45,7 @@
++           "dhcp ${load_addr} ${tftproot}/${fit_image} && "\
++           "bootm ${load_addr}#conf@ni_${variant}.dtb${overlays}\0" \
++         "netboot_pxe=dhcp; if pxe get; then pxe boot; fi\0" \
+++        "jtagboot=run netboot_pxe\0" \
++         "distro_bootcmd=run $modeboot\0" \
++         EXTRA_ENV_MACHINE_DEFAULTS
++ 
++-- 
++2.25.1
++
+diff --git a/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend b/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend
+index d31587f..5ea7571 100644
+--- a/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend
++++ b/meta-titanium/recipes-bsp/u-boot/u-boot_2020.10.bbappend
+@@ -15,6 +15,8 @@ SRC_URI_prepend_ni-titanium += " \
+                   file://0006-board-ni-add-support-for-X410.patch \
+                   file://0007-Add-missing-header-which-fails-on-recent-GCC.patch \
+                   file://0001-x411-add-support-for-x411-a-ZCU111-based-USRP.patch \
++                  file://0002-x411-add-netboot_pxe-boot-option-to-make-network-boo.patch \
++                  file://0003-x411-run-PXE-boot-for-jtagboot-mode-by-default.patch \
+                   "
+ 
+ DEPENDS_append_ni-titanium += "zip-native"
