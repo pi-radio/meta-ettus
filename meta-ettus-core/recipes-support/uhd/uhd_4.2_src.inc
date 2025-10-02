@@ -1,4 +1,4 @@
-SRC_URI = "git://github.com/EttusResearch/uhd.git;branch=UHD-4.2;protocol=https"
+SRC_URI = "git://github.com/pi-radio/uhd.git;branch=UHD-4.2;protocol=https"
 SRCREV = "321295fba49fb66ede365afbd9ef62971cdfbfca"
 
 # A note on PR and PV:
